@@ -1,0 +1,1670 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>연세미래캠 · 청송관 3D 안내</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Standard UMD Three.js r128 & OrbitControls -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+KR:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+    }
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background-color: #f8fafc;
+      font-family: 'Inter', 'Noto Sans KR', -apple-system, BlinkMacSystemFont, sans-serif;
+      color: #0f172a;
+    }
+    #canvas-container {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      touch-action: none;
+      cursor: grab;
+    }
+    #canvas-container:active {
+      cursor: grabbing;
+    }
+    .thin-scroll::-webkit-scrollbar {
+      width: 4px;
+      height: 4px;
+    }
+    .thin-scroll::-webkit-scrollbar-track {
+      background: transparent;
+    }
+    .thin-scroll::-webkit-scrollbar-thumb {
+      background: #cbd5e1;
+      border-radius: 9999px;
+    }
+    .bottom-sheet {
+      transition: transform 0.34s cubic-bezier(0.22, 1, 0.36, 1);
+      will-change: transform;
+    }
+  </style>
+</head>
+<body>
+  <!-- 3D WebGL Viewport -->
+  <div id="canvas-container"></div>
+
+  <!-- Top Minimal Floating Pill Header + Compact Search & Route Quick Bar -->
+  <header class="fixed top-3.5 left-3.5 right-16 sm:right-20 z-20 pointer-events-none flex flex-col lg:flex-row lg:items-center gap-2">
+    <div class="flex items-center gap-2">
+      <div class="pointer-events-auto flex items-center gap-2.5 bg-white/92 backdrop-blur-md border border-slate-200/90 shadow-sm rounded-full px-4 py-2">
+        <div class="w-2.5 h-2.5 rounded-full bg-blue-600 shadow-[0_0_0_3px_rgba(37,99,235,0.16)]"></div>
+        <span class="text-sm font-bold tracking-tight text-slate-900 whitespace-nowrap">연세미래캠 · 청송관 3D 안내</span>
+        <span id="current-floor-badge" class="ml-0.5 px-2.5 py-0.5 text-xs font-bold rounded-full bg-slate-900 text-white transition-colors whitespace-nowrap">
+          전체 층
+        </span>
+      </div>
+
+      <!-- Reset Camera Button -->
+      <button
+        id="btn-reset-cam"
+        title="시점 초기화"
+        class="pointer-events-auto flex items-center justify-center w-9 h-9 bg-white/92 backdrop-blur-md border border-slate-200/90 shadow-sm rounded-full text-slate-600 hover:text-slate-900 hover:bg-slate-50 active:scale-95 transition shrink-0"
+      >
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+        </svg>
+      </button>
+
+      <!-- Top View Quick Toggle Button -->
+      <button
+        id="view-top"
+        title="평면(위) 뷰"
+        class="pointer-events-auto hidden sm:flex items-center justify-center px-3 h-9 bg-white/92 backdrop-blur-md border border-slate-200/90 shadow-sm rounded-full text-xs font-semibold text-slate-600 hover:text-slate-900 hover:bg-slate-50 active:scale-95 transition shrink-0"
+      >
+        평면 뷰
+      </button>
+    </div>
+
+    <!-- Compact Top Search & Start/Destination Bar -->
+    <div class="pointer-events-auto relative flex flex-wrap sm:flex-nowrap items-center gap-1.5 bg-white/92 backdrop-blur-md border border-slate-200/90 shadow-sm rounded-2xl sm:rounded-full px-3 py-1.5 max-w-full lg:max-w-[680px]">
+      <!-- Room Search Input -->
+      <div class="relative flex items-center min-w-[140px] flex-1 sm:w-44">
+        <svg class="w-3.5 h-3.5 text-slate-400 absolute left-2.5 pointer-events-none" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-4.35-4.35m0 0A7.5 7.5 0 103.5 10.5a7.5 7.5 0 0013.15 6.15z" />
+        </svg>
+        <input
+          id="search-input"
+          type="text"
+          placeholder="호실·시설 (101, 477, 574, 화장실...)"
+          class="w-full pl-8 pr-6 py-1 text-xs font-medium bg-slate-100/90 border border-transparent rounded-full focus:outline-none focus:bg-white focus:border-blue-500 transition placeholder:text-slate-400"
+          autocomplete="off"
+        />
+        <button id="clear-search" class="hidden absolute right-2 text-slate-400 hover:text-slate-700 text-[11px] font-bold">
+          ✕
+        </button>
+      </div>
+
+      <div class="hidden sm:block w-[1px] h-4 bg-slate-200"></div>
+
+      <!-- Compact Start / Destination Selectors -->
+      <div class="flex items-center gap-1.5 flex-1 min-w-[230px]">
+        <span class="w-2 h-2 rounded-full bg-slate-800 shrink-0" title="출발지"></span>
+        <select id="select-start" aria-label="출발지" class="w-1/2 min-w-0 bg-slate-100/80 hover:bg-slate-100 border border-slate-200/70 rounded-full px-2.5 py-1 text-xs font-medium text-slate-800 focus:outline-none focus:border-blue-500 truncate">
+          <option value="">출발지 선택</option>
+        </select>
+
+        <button id="btn-swap" title="출발·도착 전환" class="px-1.5 py-1 text-xs font-bold text-slate-500 hover:text-slate-900 rounded-full hover:bg-slate-100 transition shrink-0">
+          ⇄
+        </button>
+
+        <span class="w-2 h-2 rounded-full bg-rose-600 shrink-0" title="도착지"></span>
+        <select id="select-end" aria-label="도착지" class="w-1/2 min-w-0 bg-slate-100/80 hover:bg-slate-100 border border-slate-200/70 rounded-full px-2.5 py-1 text-xs font-medium text-slate-800 focus:outline-none focus:border-rose-500 truncate">
+          <option value="">도착지 선택</option>
+        </select>
+      </div>
+
+      <!-- Search Results Floating Popover -->
+      <div id="search-results" class="hidden absolute left-2 top-full mt-1.5 w-80 max-h-56 overflow-y-auto thin-scroll bg-white/98 backdrop-blur-xl border border-slate-200 shadow-lg rounded-2xl p-1.5 space-y-1 z-30"></div>
+    </div>
+  </header>
+
+  <!-- Subtle Legend Pill (Desktop bottom-right) -->
+  <div class="hidden lg:flex fixed bottom-4 right-5 z-20 items-center gap-3.5 bg-white/90 backdrop-blur-md border border-slate-200/90 shadow-sm rounded-full px-4 py-2 text-xs font-medium text-slate-600">
+    <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-sm bg-[#93c5fd] border border-blue-400"></span>강의실/연구실</span>
+    <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-sm bg-[#c4b5fd] border border-purple-400"></span>대형강당/홀</span>
+    <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-sm bg-[#7dd3fc] border border-sky-500"></span>행정/휴게실</span>
+    <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-sm bg-[#f9a8d4] border border-pink-400"></span>화장실</span>
+    <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-sm bg-[#6ee7b7] border border-emerald-500"></span>계단</span>
+    <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-sm bg-[#fcd34d] border border-amber-400"></span>EV</span>
+    <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-rose-600"></span>안내 경로</span>
+  </div>
+
+  <!-- Right-Side Vertical Floating Floor Quick Bar (1F ~ 5F) -->
+  <aside
+    aria-label="층 선택"
+    class="fixed right-3.5 sm:right-5 top-1/2 -translate-y-1/2 z-20 flex flex-col items-center gap-1.5 bg-white/92 backdrop-blur-md border border-slate-200/90 shadow-md rounded-full p-1.5"
+  >
+    <button data-floor="ALL" class="floor-btn w-10 h-10 rounded-full text-xs font-bold transition flex items-center justify-center bg-slate-900 text-white shadow-sm">
+      전체
+    </button>
+    <div class="w-5 h-[1px] bg-slate-200 my-0.5"></div>
+    <button data-floor="5" class="floor-btn w-10 h-10 rounded-full text-xs font-bold transition flex items-center justify-center text-slate-600 hover:bg-slate-100">
+      5F
+    </button>
+    <button data-floor="4" class="floor-btn w-10 h-10 rounded-full text-xs font-bold transition flex items-center justify-center text-slate-600 hover:bg-slate-100">
+      4F
+    </button>
+    <button data-floor="3" class="floor-btn w-10 h-10 rounded-full text-xs font-bold transition flex items-center justify-center text-slate-600 hover:bg-slate-100">
+      3F
+    </button>
+    <button data-floor="2" class="floor-btn w-10 h-10 rounded-full text-xs font-bold transition flex items-center justify-center text-slate-600 hover:bg-slate-100">
+      2F
+    </button>
+    <button data-floor="1" class="floor-btn w-10 h-10 rounded-full text-xs font-bold transition flex items-center justify-center text-slate-600 hover:bg-slate-100">
+      1F
+    </button>
+  </aside>
+
+  <!-- Toast Notification -->
+  <div
+    id="toast-msg"
+    class="fixed top-16 left-1/2 -translate-x-1/2 z-30 pointer-events-none opacity-0 transition-opacity duration-200 bg-slate-900/95 text-white text-xs font-medium px-4 py-2 rounded-full shadow-lg"
+  ></div>
+
+  <!-- Mobile-First Collapsible Bottom Sheet -->
+  <section
+    id="bottom-sheet"
+    class="bottom-sheet fixed bottom-0 left-0 right-0 sm:left-4 sm:right-auto sm:bottom-4 sm:w-[410px] z-20 bg-white/95 backdrop-blur-xl border-t sm:border border-slate-200/90 rounded-t-3xl sm:rounded-3xl shadow-[0_-8px_30px_rgba(15,23,42,0.08)] sm:shadow-xl flex flex-col max-h-[78vh]"
+  >
+    <!-- Drag / Tap Handle -->
+    <div id="sheet-handle" class="w-full pt-2.5 pb-2 px-5 cursor-pointer flex flex-col items-center">
+      <div class="w-10 h-1.5 rounded-full bg-slate-300 mb-2"></div>
+      <div class="w-full flex items-center justify-between">
+        <div class="flex items-center gap-2">
+          <span class="text-sm font-bold text-slate-900">층별 구조 · 길찾기 안내</span>
+          <span id="route-status-pill" class="hidden px-2 py-0.5 text-[11px] font-semibold rounded-full bg-rose-50 text-rose-600 border border-rose-200">
+            경로 안내중
+          </span>
+        </div>
+        <button id="btn-toggle-sheet" class="text-xs font-semibold text-slate-500 hover:text-slate-800 px-2 py-1 rounded-lg">
+          접기
+        </button>
+      </div>
+    </div>
+
+    <!-- Sheet Body -->
+    <div id="sheet-body" class="px-4 pb-5 pt-1 overflow-y-auto thin-scroll space-y-3">
+      <!-- Selected Room Info & Quick Action Card -->
+      <div id="info-card" class="hidden bg-slate-50 border border-slate-200 rounded-2xl p-3 space-y-2.5">
+        <div class="flex items-start justify-between gap-2">
+          <div class="min-w-0">
+            <div class="flex items-center gap-1.5">
+              <span id="info-floor" class="px-2 py-0.5 text-[11px] font-bold rounded-md bg-blue-100 text-blue-700">1F</span>
+              <span id="info-wing" class="text-[11px] font-semibold text-slate-500">우측동</span>
+              <span id="info-type" class="text-[11px] font-medium text-slate-400">· 강의실</span>
+            </div>
+            <h2 id="info-title" class="text-sm font-bold text-slate-900 mt-1 truncate">101호</h2>
+            <p id="info-desc" class="text-xs text-slate-500 mt-0.5 leading-snug">청송관 1층 강의실</p>
+          </div>
+          <button id="close-info" class="text-slate-400 hover:text-slate-700 p-1 rounded-lg shrink-0" title="닫기">
+            ✕
+          </button>
+        </div>
+        <div class="flex items-center gap-1.5">
+          <button id="set-start-btn" class="flex-1 py-1.5 text-xs font-semibold rounded-xl bg-white border border-slate-200 text-slate-700 hover:bg-slate-100 active:scale-95 transition">
+            출발지로
+          </button>
+          <button id="set-end-btn" class="flex-1 py-1.5 text-xs font-semibold rounded-xl bg-rose-600 text-white hover:bg-rose-700 active:scale-95 transition shadow-sm">
+            도착지로
+          </button>
+          <button id="focus-room-btn" class="px-3 py-1.5 text-xs font-semibold rounded-xl bg-slate-800 text-white hover:bg-slate-900 active:scale-95 transition">
+            층 확대
+          </button>
+        </div>
+      </div>
+
+      <!-- Routing Mode Toggle (최단 경로 / 계단 없는 경로) & Quick Controls -->
+      <div class="flex flex-wrap items-center justify-between gap-2 bg-slate-50/90 border border-slate-200/80 rounded-2xl px-3 py-2">
+        <div class="inline-flex rounded-xl bg-slate-200/70 p-0.5" role="group" aria-label="경로 탐색 옵션">
+          <button id="mode-shortest" class="px-2.5 py-1 text-xs font-bold rounded-lg bg-white text-slate-900 shadow-sm transition">
+            최단 경로
+          </button>
+          <button id="mode-barrierfree" class="px-2.5 py-1 text-xs font-semibold rounded-lg text-slate-600 hover:text-slate-900 transition">
+            계단 없는 경로
+          </button>
+        </div>
+        <div class="flex items-center gap-1.5 shrink-0">
+          <button id="preset-route" class="px-2.5 py-1.5 text-xs font-semibold rounded-xl bg-blue-50 text-blue-700 hover:bg-blue-100 transition">
+            예시 경로
+          </button>
+          <button id="clear-route-btn" class="px-2.5 py-1.5 text-xs font-semibold rounded-xl bg-slate-200/80 text-slate-700 hover:bg-slate-300/80 transition">
+            초기화
+          </button>
+        </div>
+      </div>
+
+      <!-- Explode Spacing Slider (Compact Pill Card) -->
+      <div id="explode-control" class="bg-slate-50/90 border border-slate-200/80 rounded-2xl px-3.5 py-2 flex items-center justify-between gap-3">
+        <span class="text-xs font-semibold text-slate-600 whitespace-nowrap">층간 간격</span>
+        <input type="range" id="explode-slider" min="5" max="17" step="0.5" value="9.0" class="flex-1 accent-slate-900 cursor-pointer h-1.5 bg-slate-200 rounded-lg" />
+        <span id="explode-val" class="text-xs font-bold text-slate-800 w-14 text-right whitespace-nowrap">보통</span>
+      </div>
+
+      <!-- Step-by-Step Navigation Instructions -->
+      <div id="route-summary" class="hidden bg-rose-50/70 border border-rose-200/90 rounded-2xl p-3 space-y-2">
+        <div class="flex items-center justify-between">
+          <span id="route-mode-badge" class="text-xs font-bold text-rose-700">1F 주출입구 → 5F 574호</span>
+          <span id="route-time-dist" class="text-[11px] font-semibold text-rose-600 bg-white px-2 py-0.5 rounded-full border border-rose-200">약 1분 25초</span>
+        </div>
+        <ol id="route-steps" class="space-y-1.5 text-xs text-slate-700"></ol>
+      </div>
+    </div>
+  </section>
+
+  <script>
+    /**
+     * 연세대학교 미래캠퍼스 청송관 (1F ~ 5F) 3D 구조도 & 실내 길찾기
+     * - 1F~3F: 좌측동 + 중앙 아트리움/십자형 계단식 대강의실 + 우측동 통합 건물
+     * - 4F~5F: 양쪽 계단으로 올라가는 좌·우측 분리형 상부 동 구조
+     *   · 우측동(엘리베이터 보유 동): 1F~5F까지 연결 (4층 455~477, 5층 555~577)
+     *   · 좌측동(엘리베이터 미보유 동): 4층까지만 존재(5층 없음). 반대편 4층 구조 복사 및 강의실명 공란
+     * - 수직 코어 정렬 (1F~5F 동일 X/Z 라인):
+     *   [남자화장실(55)] - [여자화장실(56)] - [엘리베이터(EV)] - [우측동 출입통로(1F)]
+     */
+    const CHEONGSONG_ROOMS = [
+      // ================= 1F (통합 건물) =================
+      // 좌측동 상단 열 (111~118, 120~123) & 좌측 대형실 (108, 105)
+      { id: "111", floor: 1, num: "111", name: "", type: "classroom", wing: "좌측동", x: -18.6, z: -7.6, w: 1.8, d: 2.2, h: 2.3, desc: "청송관 1층 좌측동 111호 강의실" },
+      { id: "112", floor: 1, num: "112", name: "", type: "classroom", wing: "좌측동", x: -16.7, z: -7.6, w: 1.8, d: 2.2, h: 2.3, desc: "청송관 1층 좌측동 112호 강의실" },
+      { id: "113", floor: 1, num: "113", name: "", type: "classroom", wing: "좌측동", x: -14.8, z: -7.6, w: 1.8, d: 2.2, h: 2.3, desc: "청송관 1층 좌측동 113호 강의실" },
+      { id: "114", floor: 1, num: "114", name: "", type: "classroom", wing: "좌측동", x: -12.9, z: -7.6, w: 1.8, d: 2.2, h: 2.3, desc: "청송관 1층 좌측동 114호 강의실" },
+      { id: "115", floor: 1, num: "115", name: "", type: "classroom", wing: "좌측동", x: -11.0, z: -7.6, w: 1.8, d: 2.2, h: 2.3, desc: "청송관 1층 좌측동 115호 강의실" },
+      { id: "116", floor: 1, num: "116", name: "", type: "classroom", wing: "좌측동", x: -9.1, z: -7.6, w: 1.8, d: 2.2, h: 2.3, desc: "청송관 1층 좌측동 116호 강의실" },
+      { id: "117", floor: 1, num: "117", name: "", type: "classroom", wing: "좌측동", x: -7.0, z: -7.9, w: 2.0, d: 2.6, h: 2.3, desc: "청송관 1층 좌측동 117호" },
+      { id: "118", floor: 1, num: "118", name: "", type: "classroom", wing: "좌측동", x: -4.6, z: -7.9, w: 2.6, d: 2.6, h: 2.3, desc: "청송관 1층 좌측동 118호" },
+      { id: "1F-L-STAIR", floor: 1, num: "", name: "좌측계단(1F~4F)", type: "stairs", wing: "좌측동", x: -2.0, z: -8.2, w: 2.2, d: 2.4, h: 2.3, desc: "좌측동 4층(최상층)으로 올라가는 좌측 계단" },
+      { id: "120", floor: 1, num: "120", name: "", type: "classroom", wing: "좌측동", x: -2.6, z: -11.4, w: 1.8, d: 2.0, h: 2.3, desc: "청송관 1층 120호" },
+      { id: "121", floor: 1, num: "121", name: "", type: "classroom", wing: "좌측동", x: -0.7, z: -11.4, w: 1.8, d: 2.0, h: 2.3, desc: "청송관 1층 121호" },
+      { id: "122", floor: 1, num: "122", name: "", type: "classroom", wing: "좌측동", x: 1.2, z: -11.4, w: 1.8, d: 2.0, h: 2.3, desc: "청송관 1층 122호" },
+      { id: "123", floor: 1, num: "123", name: "", type: "classroom", wing: "좌측동", x: 3.1, z: -11.4, w: 1.8, d: 2.0, h: 2.3, desc: "청송관 1층 123호" },
+      { id: "108", floor: 1, num: "108", name: "", type: "classroom", wing: "좌측동", x: -15.0, z: -4.2, w: 4.8, d: 2.8, h: 2.3, desc: "청송관 1층 좌측동 108호 대형 강의실" },
+      { id: "105", floor: 1, num: "105", name: "", type: "classroom", wing: "좌측동", x: -9.8, z: -4.2, w: 4.8, d: 2.8, h: 2.3, desc: "청송관 1층 좌측동 105호 대형 강의실" },
+
+      // 중앙 아트리움 로비 & 행정·휴게·십자형 대강의실 (1F)
+      { id: "1F-MAIN-ENT", floor: 1, num: "", name: "주출입구(로비)", type: "office", wing: "중앙부", x: -4.2, z: 6.2, w: 3.0, d: 2.4, h: 2.4, desc: "청송관 1층 통유리 커튼월 정면 주출입구 로비" },
+      { id: "1F-DEAN", floor: 1, num: "", name: "학장실·부학장실", type: "office", wing: "중앙부", x: -6.8, z: -0.6, w: 4.2, d: 1.8, h: 2.3, desc: "청송관 1층 학장실 및 부학장실" },
+      { id: "101", floor: 1, num: "101", name: "", type: "classroom", wing: "중앙부", x: -6.8, z: 1.6, w: 4.2, d: 2.2, h: 2.3, desc: "청송관 1층 중앙부 101호" },
+      { id: "1F-PROF", floor: 1, num: "", name: "교수휴게실", type: "office", wing: "중앙부", x: -6.8, z: 3.8, w: 4.2, d: 1.8, h: 2.3, desc: "청송관 1층 교수휴게실" },
+      { id: "1F-C-STAIR", floor: 1, num: "", name: "중앙계단", type: "stairs", wing: "중앙부", x: -2.8, z: 1.6, w: 2.0, d: 2.2, h: 2.3, desc: "1층~3층 중앙 홀 연결 계단" },
+      { id: "129", floor: 1, num: "129", name: "", type: "auditorium", wing: "중앙부", x: 1.4, z: -3.6, w: 4.8, d: 3.4, h: 2.6, desc: "1층 중앙 북측 계단식 대강의실 (129호)" },
+      { id: "185", floor: 1, num: "185", name: "", type: "auditorium", wing: "중앙부", x: 5.8, z: 1.4, w: 3.6, d: 4.6, h: 2.6, desc: "1층 중앙 동측 계단식 대강의실 (185호)" },
+      { id: "192", floor: 1, num: "192", name: "", type: "classroom", wing: "중앙부", x: 1.4, z: 4.4, w: 3.4, d: 1.4, h: 2.3, desc: "청송관 1층 192호" },
+      { id: "195", floor: 1, num: "195", name: "", type: "auditorium", wing: "중앙부", x: 1.4, z: 6.6, w: 4.6, d: 2.8, h: 2.6, desc: "1층 중앙 남측 계단식 대강의실 (195호)" },
+
+      // 우측동 (1F) - 수직 정렬: [155 남자화장실] - [156 여자화장실] - [1F-EV] - [우측동 출입통로]
+      { id: "161", floor: 1, num: "161", name: "", type: "classroom", wing: "우측동", x: -1.8, z: 6.6, w: 1.8, d: 2.6, h: 2.3, desc: "청송관 1층 161호" },
+      { id: "159", floor: 1, num: "159", name: "", type: "classroom", wing: "우측동", x: 0.4, z: 9.8, w: 2.0, d: 2.2, h: 2.3, desc: "청송관 1층 159호" },
+      { id: "155", floor: 1, num: "155", name: "남자화장실", type: "restroom_m", wing: "우측동", x: 2.6, z: 9.8, w: 1.8, d: 2.2, h: 2.3, desc: "청송관 1층 155호 남자화장실 (엘리베이터 좌측 인접)" },
+      { id: "156", floor: 1, num: "156", name: "여자화장실", type: "restroom_f", wing: "우측동", x: 4.4, z: 9.8, w: 1.8, d: 2.2, h: 2.3, desc: "청송관 1층 156호 여자화장실 (엘리베이터 바로 좌측)" },
+      { id: "1F-EV", floor: 1, num: "", name: "엘리베이터(EV)", type: "elevator", wing: "우측동", x: 6.2, z: 9.8, w: 1.7, d: 2.2, h: 2.3, desc: "우측동 1층~5층 전용 엘리베이터 (출입통로 진입 직후 좌측)" },
+      { id: "1F-E-ENTRY", floor: 1, num: "", name: "우측동 출입통로", type: "office", wing: "우측동", x: 8.1, z: 9.8, w: 1.9, d: 2.2, h: 2.3, desc: "우측동 우측 외곽 작은 출입통로 (진입 즉시 좌측 EV·화장실)" },
+      { id: "1F-R-STAIR", floor: 1, num: "", name: "우측계단(1F~5F)", type: "stairs", wing: "우측동", x: 7.4, z: 6.8, w: 2.0, d: 2.0, h: 2.3, desc: "우측동 4층·5층으로 올라가는 우측 계단" },
+      { id: "180", floor: 1, num: "180", name: "", type: "classroom", wing: "우측동", x: 10.0, z: 6.8, w: 2.2, d: 2.0, h: 2.3, desc: "청송관 1층 우측동 180호" },
+      { id: "178", floor: 1, num: "178", name: "", type: "classroom", wing: "우측동", x: 13.0, z: 7.4, w: 3.4, d: 3.0, h: 2.3, desc: "청송관 1층 우측동 178호" },
+      { id: "157", floor: 1, num: "157", name: "", type: "classroom", wing: "우측동", x: 10.4, z: 10.4, w: 2.2, d: 2.2, h: 2.3, desc: "청송관 1층 우측동 157호" },
+      { id: "158", floor: 1, num: "158", name: "", type: "classroom", wing: "우측동", x: 12.8, z: 10.4, w: 2.2, d: 2.2, h: 2.3, desc: "청송관 1층 우측동 158호" },
+
+      // ================= 2F (통합 건물) =================
+      { id: "211", floor: 2, num: "211", name: "", type: "classroom", wing: "좌측동", x: -18.6, z: -7.6, w: 1.8, d: 2.2, h: 2.3, desc: "청송관 2층 좌측동 211호 강의실" },
+      { id: "212", floor: 2, num: "212", name: "", type: "classroom", wing: "좌측동", x: -16.7, z: -7.6, w: 1.8, d: 2.2, h: 2.3, desc: "청송관 2층 좌측동 212호 강의실" },
+      { id: "213", floor: 2, num: "213", name: "", type: "classroom", wing: "좌측동", x: -14.8, z: -7.6, w: 1.8, d: 2.2, h: 2.3, desc: "청송관 2층 좌측동 213호 강의실" },
+      { id: "214", floor: 2, num: "214", name: "", type: "classroom", wing: "좌측동", x: -12.9, z: -7.6, w: 1.8, d: 2.2, h: 2.3, desc: "청송관 2층 좌측동 214호 강의실" },
+      { id: "215", floor: 2, num: "215", name: "", type: "classroom", wing: "좌측동", x: -11.0, z: -7.6, w: 1.8, d: 2.2, h: 2.3, desc: "청송관 2층 좌측동 215호 강의실" },
+      { id: "216", floor: 2, num: "216", name: "", type: "classroom", wing: "좌측동", x: -9.1, z: -7.6, w: 1.8, d: 2.2, h: 2.3, desc: "청송관 2층 좌측동 216호 강의실" },
+      { id: "217", floor: 2, num: "217", name: "", type: "classroom", wing: "좌측동", x: -5.8, z: -7.9, w: 4.4, d: 2.6, h: 2.3, desc: "청송관 2층 좌측동 217호 강의실" },
+      { id: "2F-L-STAIR", floor: 2, num: "", name: "좌측계단(1F~4F)", type: "stairs", wing: "좌측동", x: -2.0, z: -8.2, w: 2.2, d: 2.4, h: 2.3, desc: "좌측동 4층으로 올라가는 좌측 계단" },
+      { id: "208", floor: 2, num: "208", name: "", type: "classroom", wing: "좌측동", x: -15.0, z: -4.2, w: 4.8, d: 2.8, h: 2.3, desc: "청송관 2층 좌측동 208호 대형 강의실" },
+      { id: "205", floor: 2, num: "205", name: "", type: "classroom", wing: "좌측동", x: -9.8, z: -4.2, w: 4.8, d: 2.8, h: 2.3, desc: "청송관 2층 좌측동 205호 대형 강의실" },
+      { id: "201", floor: 2, num: "201", name: "", type: "classroom", wing: "좌측동", x: -6.8, z: 1.4, w: 4.2, d: 4.4, h: 2.3, desc: "청송관 2층 201호 대형 강의실" },
+
+      // 중앙부 (2F)
+      { id: "220", floor: 2, num: "220", name: "", type: "classroom", wing: "중앙부", x: -2.6, z: -11.4, w: 1.7, d: 2.0, h: 2.3, desc: "청송관 2층 220호" },
+      { id: "221", floor: 2, num: "221", name: "", type: "classroom", wing: "중앙부", x: -0.8, z: -11.4, w: 1.7, d: 2.0, h: 2.3, desc: "청송관 2층 221호" },
+      { id: "222", floor: 2, num: "222", name: "", type: "classroom", wing: "중앙부", x: 1.0, z: -11.4, w: 1.7, d: 2.0, h: 2.3, desc: "청송관 2층 222호" },
+      { id: "223", floor: 2, num: "223", name: "", type: "classroom", wing: "중앙부", x: 2.8, z: -11.4, w: 1.7, d: 2.0, h: 2.3, desc: "청송관 2층 223호" },
+      { id: "224", floor: 2, num: "224", name: "", type: "classroom", wing: "중앙부", x: 4.6, z: -11.4, w: 1.7, d: 2.0, h: 2.3, desc: "청송관 2층 224호" },
+      { id: "2F-C-STAIR", floor: 2, num: "", name: "중앙계단", type: "stairs", wing: "중앙부", x: -2.8, z: 1.6, w: 2.0, d: 2.2, h: 2.3, desc: "1층~3층 중앙 홀 연결 계단" },
+      { id: "230", floor: 2, num: "230", name: "", type: "auditorium", wing: "중앙부", x: 1.4, z: -2.2, w: 4.4, d: 2.8, h: 2.5, desc: "청송관 2층 중앙 북측 230호 대형 강의실" },
+      { id: "285", floor: 2, num: "285", name: "", type: "auditorium", wing: "중앙부", x: 4.6, z: 1.4, w: 2.8, d: 3.8, h: 2.5, desc: "청송관 2층 중앙 동측 285호 강의실" },
+      { id: "282", floor: 2, num: "282", name: "", type: "auditorium", wing: "중앙부", x: 1.4, z: 4.8, w: 4.4, d: 2.6, h: 2.5, desc: "청송관 2층 중앙 남측 282호 대형 강의실" },
+
+      // 우측동 (2F) - 수직 정렬: [255 남자화장실] - [256 여자화장실] - [2F-EV]
+      { id: "255", floor: 2, num: "255", name: "남자화장실", type: "restroom_m", wing: "우측동", x: 2.6, z: 9.8, w: 1.8, d: 2.2, h: 2.3, desc: "청송관 2층 255호 남자화장실" },
+      { id: "256", floor: 2, num: "256", name: "여자화장실", type: "restroom_f", wing: "우측동", x: 4.4, z: 9.8, w: 1.8, d: 2.2, h: 2.3, desc: "청송관 2층 256호 여자화장실 (엘리베이터 좌측)" },
+      { id: "2F-EV", floor: 2, num: "", name: "엘리베이터(EV)", type: "elevator", wing: "우측동", x: 6.2, z: 9.8, w: 1.7, d: 2.2, h: 2.3, desc: "우측동 1층~5층 전용 엘리베이터" },
+      { id: "2F-R-STAIR", floor: 2, num: "", name: "우측계단(1F~5F)", type: "stairs", wing: "우측동", x: 7.4, z: 6.8, w: 2.0, d: 2.0, h: 2.3, desc: "우측동 4층·5층으로 올라가는 우측 계단" },
+      { id: "279", floor: 2, num: "279", name: "", type: "classroom", wing: "우측동", x: 9.5, z: 6.8, w: 1.6, d: 2.0, h: 2.3, desc: "청송관 2층 우측동 279호" },
+      { id: "278", floor: 2, num: "278", name: "", type: "classroom", wing: "우측동", x: 11.2, z: 6.8, w: 1.6, d: 2.0, h: 2.3, desc: "청송관 2층 우측동 278호" },
+      { id: "277", floor: 2, num: "277", name: "", type: "classroom", wing: "우측동", x: 12.9, z: 6.8, w: 1.6, d: 2.0, h: 2.3, desc: "청송관 2층 우측동 277호" },
+      { id: "276", floor: 2, num: "276", name: "", type: "classroom", wing: "우측동", x: 14.6, z: 6.8, w: 1.6, d: 2.0, h: 2.3, desc: "청송관 2층 우측동 276호" },
+      { id: "275", floor: 2, num: "275", name: "", type: "classroom", wing: "우측동", x: 16.3, z: 6.8, w: 1.6, d: 2.0, h: 2.3, desc: "청송관 2층 우측동 275호" },
+      { id: "274", floor: 2, num: "274", name: "", type: "classroom", wing: "우측동", x: 18.0, z: 6.8, w: 1.6, d: 2.0, h: 2.3, desc: "청송관 2층 우측동 274호" },
+      { id: "273", floor: 2, num: "273", name: "", type: "classroom", wing: "우측동", x: 19.7, z: 6.8, w: 1.6, d: 2.0, h: 2.3, desc: "청송관 2층 우측동 273호" },
+      { id: "271", floor: 2, num: "271", name: "", type: "classroom", wing: "우측동", x: 21.4, z: 6.8, w: 1.6, d: 2.0, h: 2.3, desc: "청송관 2층 우측동 271호" },
+      { id: "270", floor: 2, num: "270", name: "", type: "classroom", wing: "우측동", x: 23.1, z: 6.8, w: 1.6, d: 2.0, h: 2.3, desc: "청송관 2층 우측동 270호" },
+      { id: "269", floor: 2, num: "269", name: "", type: "classroom", wing: "우측동", x: 24.8, z: 6.8, w: 1.6, d: 2.0, h: 2.3, desc: "청송관 2층 우측동 269호" },
+      { id: "257", floor: 2, num: "257", name: "", type: "classroom", wing: "우측동", x: 8.6, z: 10.6, w: 2.6, d: 2.2, h: 2.3, desc: "청송관 2층 우측동 257호" },
+      { id: "259", floor: 2, num: "259", name: "", type: "classroom", wing: "우측동", x: 12.2, z: 10.6, w: 4.2, d: 2.2, h: 2.3, desc: "청송관 2층 우측동 259호" },
+      { id: "262", floor: 2, num: "262", name: "", type: "classroom", wing: "우측동", x: 15.2, z: 10.6, w: 1.6, d: 2.2, h: 2.3, desc: "청송관 2층 우측동 262호" },
+      { id: "263", floor: 2, num: "263", name: "", type: "classroom", wing: "우측동", x: 16.9, z: 10.6, w: 1.6, d: 2.2, h: 2.3, desc: "청송관 2층 우측동 263호" },
+      { id: "265", floor: 2, num: "265", name: "", type: "classroom", wing: "우측동", x: 19.8, z: 10.6, w: 1.6, d: 2.2, h: 2.3, desc: "청송관 2층 우측동 265호" },
+      { id: "266", floor: 2, num: "266", name: "", type: "classroom", wing: "우측동", x: 21.5, z: 10.6, w: 1.6, d: 2.2, h: 2.3, desc: "청송관 2층 우측동 266호" },
+      { id: "267", floor: 2, num: "267", name: "", type: "classroom", wing: "우측동", x: 23.2, z: 10.6, w: 1.6, d: 2.2, h: 2.3, desc: "청송관 2층 우측동 267호" },
+      { id: "268", floor: 2, num: "268", name: "", type: "classroom", wing: "우측동", x: 24.9, z: 10.6, w: 1.6, d: 2.2, h: 2.3, desc: "청송관 2층 우측동 268호" },
+
+      // ================= 3F (통합 건물) =================
+      { id: "311", floor: 3, num: "311", name: "", type: "classroom", wing: "좌측동", x: -18.6, z: -7.6, w: 1.8, d: 2.2, h: 2.3, desc: "청송관 3층 좌측동 311호 강의실" },
+      { id: "312", floor: 3, num: "312", name: "", type: "classroom", wing: "좌측동", x: -16.7, z: -7.6, w: 1.8, d: 2.2, h: 2.3, desc: "청송관 3층 좌측동 312호 강의실" },
+      { id: "313", floor: 3, num: "313", name: "", type: "classroom", wing: "좌측동", x: -14.8, z: -7.6, w: 1.8, d: 2.2, h: 2.3, desc: "청송관 3층 좌측동 313호 강의실" },
+      { id: "314", floor: 3, num: "314", name: "", type: "classroom", wing: "좌측동", x: -12.9, z: -7.6, w: 1.8, d: 2.2, h: 2.3, desc: "청송관 3층 좌측동 314호 강의실" },
+      { id: "315", floor: 3, num: "315", name: "", type: "classroom", wing: "좌측동", x: -11.0, z: -7.6, w: 1.8, d: 2.2, h: 2.3, desc: "청송관 3층 좌측동 315호 강의실" },
+      { id: "316", floor: 3, num: "316", name: "", type: "classroom", wing: "좌측동", x: -9.1, z: -7.6, w: 1.8, d: 2.2, h: 2.3, desc: "청송관 3층 좌측동 316호 강의실" },
+      { id: "317", floor: 3, num: "317", name: "", type: "classroom", wing: "좌측동", x: -7.0, z: -7.9, w: 2.0, d: 2.6, h: 2.3, desc: "청송관 3층 좌측동 317호" },
+      { id: "318", floor: 3, num: "318", name: "", type: "classroom", wing: "좌측동", x: -4.9, z: -7.9, w: 2.0, d: 2.6, h: 2.3, desc: "청송관 3층 좌측동 318호" },
+      { id: "319", floor: 3, num: "319", name: "", type: "classroom", wing: "좌측동", x: -3.2, z: -7.9, w: 1.3, d: 2.6, h: 2.3, desc: "청송관 3층 좌측동 319호" },
+      { id: "3F-L-STAIR", floor: 3, num: "", name: "좌측계단(1F~4F)", type: "stairs", wing: "좌측동", x: -2.0, z: -8.2, w: 2.2, d: 2.4, h: 2.3, desc: "좌측동 4층(엘리베이터 없는 동)으로 올라가는 계단" },
+      { id: "308", floor: 3, num: "308", name: "", type: "classroom", wing: "좌측동", x: -15.0, z: -4.2, w: 4.8, d: 2.8, h: 2.3, desc: "청송관 3층 좌측동 308호 대형 강의실" },
+      { id: "305", floor: 3, num: "305", name: "", type: "classroom", wing: "좌측동", x: -9.8, z: -4.2, w: 4.8, d: 2.8, h: 2.3, desc: "청송관 3층 좌측동 305호 대형 강의실" },
+      { id: "304", floor: 3, num: "304", name: "", type: "classroom", wing: "좌측동", x: -5.4, z: -2.0, w: 2.4, d: 2.2, h: 2.3, desc: "청송관 3층 304호" },
+
+      // 중앙부 (3F)
+      { id: "320", floor: 3, num: "320", name: "", type: "classroom", wing: "중앙부", x: -2.6, z: -11.4, w: 1.8, d: 2.0, h: 2.3, desc: "청송관 3층 320호" },
+      { id: "321", floor: 3, num: "321", name: "", type: "classroom", wing: "중앙부", x: -0.7, z: -11.4, w: 1.8, d: 2.0, h: 2.3, desc: "청송관 3층 321호" },
+      { id: "322", floor: 3, num: "322", name: "", type: "classroom", wing: "중앙부", x: 1.2, z: -11.4, w: 1.8, d: 2.0, h: 2.3, desc: "청송관 3층 322호" },
+      { id: "323", floor: 3, num: "323", name: "", type: "classroom", wing: "중앙부", x: 3.1, z: -11.4, w: 1.8, d: 2.0, h: 2.3, desc: "청송관 3층 323호" },
+      { id: "3F-C-STAIR", floor: 3, num: "", name: "중앙계단", type: "stairs", wing: "중앙부", x: -2.8, z: 1.6, w: 2.0, d: 2.2, h: 2.3, desc: "1층~3층 중앙 홀 연결 계단" },
+      { id: "330", floor: 3, num: "330", name: "", type: "classroom", wing: "중앙부", x: 1.6, z: 0.2, w: 2.4, d: 2.0, h: 2.3, desc: "청송관 3층 중앙 330호" },
+      { id: "331", floor: 3, num: "331", name: "", type: "classroom", wing: "중앙부", x: -0.4, z: 2.4, w: 2.4, d: 2.0, h: 2.3, desc: "청송관 3층 중앙 331호" },
+      { id: "381", floor: 3, num: "381", name: "", type: "classroom", wing: "중앙부", x: 4.8, z: 4.4, w: 2.2, d: 2.0, h: 2.3, desc: "청송관 3층 381호" },
+
+      // 우측동 (3F) - 수직 정렬: [355 남자화장실] - [356 여자화장실] - [3F-EV]
+      { id: "355", floor: 3, num: "355", name: "남자화장실", type: "restroom_m", wing: "우측동", x: 2.6, z: 9.8, w: 1.8, d: 2.2, h: 2.3, desc: "청송관 3층 355호 남자화장실" },
+      { id: "356", floor: 3, num: "356", name: "여자화장실", type: "restroom_f", wing: "우측동", x: 4.4, z: 9.8, w: 1.8, d: 2.2, h: 2.3, desc: "청송관 3층 356호 여자화장실 (엘리베이터 좌측)" },
+      { id: "3F-EV", floor: 3, num: "", name: "엘리베이터(EV)", type: "elevator", wing: "우측동", x: 6.2, z: 9.8, w: 1.7, d: 2.2, h: 2.3, desc: "우측동 1층~5층 전용 엘리베이터" },
+      { id: "3F-R-STAIR", floor: 3, num: "", name: "우측계단(1F~5F)", type: "stairs", wing: "우측동", x: 7.4, z: 6.8, w: 2.0, d: 2.0, h: 2.3, desc: "우측동 4층·5층으로 올라가는 우측 계단" },
+      { id: "379", floor: 3, num: "379", name: "", type: "classroom", wing: "우측동", x: 9.8, z: 6.8, w: 2.2, d: 2.0, h: 2.3, desc: "청송관 3층 우측동 379호" },
+      { id: "377", floor: 3, num: "377", name: "", type: "classroom", wing: "우측동", x: 12.2, z: 6.8, w: 2.2, d: 2.0, h: 2.3, desc: "청송관 3층 우측동 377호" },
+      { id: "375", floor: 3, num: "375", name: "", type: "classroom", wing: "우측동", x: 14.6, z: 6.8, w: 2.2, d: 2.0, h: 2.3, desc: "청송관 3층 우측동 375호" },
+      { id: "374", floor: 3, num: "374", name: "", type: "classroom", wing: "우측동", x: 17.0, z: 6.8, w: 2.0, d: 2.0, h: 2.3, desc: "청송관 3층 우측동 374호" },
+      { id: "372", floor: 3, num: "372", name: "", type: "classroom", wing: "우측동", x: 19.2, z: 6.8, w: 2.0, d: 2.0, h: 2.3, desc: "청송관 3층 우측동 372호" },
+      { id: "369", floor: 3, num: "369", name: "", type: "classroom", wing: "우측동", x: 22.8, z: 6.8, w: 3.6, d: 2.0, h: 2.3, desc: "청송관 3층 우측동 369호" },
+      { id: "357", floor: 3, num: "357", name: "", type: "classroom", wing: "우측동", x: 8.6, z: 10.6, w: 2.6, d: 2.2, h: 2.3, desc: "청송관 3층 우측동 357호" },
+      { id: "359", floor: 3, num: "359", name: "", type: "classroom", wing: "우측동", x: 11.4, z: 10.6, w: 2.4, d: 2.2, h: 2.3, desc: "청송관 3층 우측동 359호" },
+      { id: "361", floor: 3, num: "361", name: "", type: "classroom", wing: "우측동", x: 13.7, z: 10.6, w: 1.9, d: 2.2, h: 2.3, desc: "청송관 3층 우측동 361호" },
+      { id: "362", floor: 3, num: "362", name: "", type: "classroom", wing: "우측동", x: 15.7, z: 10.6, w: 1.9, d: 2.2, h: 2.3, desc: "청송관 3층 우측동 362호" },
+      { id: "363", floor: 3, num: "363", name: "", type: "classroom", wing: "우측동", x: 17.7, z: 10.6, w: 1.9, d: 2.2, h: 2.3, desc: "청송관 3층 우측동 363호" },
+      { id: "364", floor: 3, num: "364", name: "", type: "classroom", wing: "우측동", x: 22.0, z: 10.6, w: 5.4, d: 2.2, h: 2.3, desc: "청송관 3층 우측동 364호 대형 강의실" },
+
+      // ================= 4F (좌·우측 분리형 상부 동 구조) =================
+      // [4F 우측동 - 엘리베이터 보유 동] 수직 정렬: [455 남자화장실] - [456 여자화장실] - [4F-EV]
+      { id: "455", floor: 4, num: "455", name: "남자화장실", type: "restroom_m", wing: "우측동(EV)", x: 2.6, z: 9.8, w: 1.8, d: 2.2, h: 2.3, desc: "청송관 4층 우측동 455호 남자화장실" },
+      { id: "456", floor: 4, num: "456", name: "여자화장실", type: "restroom_f", wing: "우측동(EV)", x: 4.4, z: 9.8, w: 1.8, d: 2.2, h: 2.3, desc: "청송관 4층 우측동 456호 여자화장실 (엘리베이터 바로 좌측)" },
+      { id: "4F-EV", floor: 4, num: "", name: "엘리베이터(EV)", type: "elevator", wing: "우측동(EV)", x: 6.2, z: 9.8, w: 1.7, d: 2.2, h: 2.3, desc: "우측동 1층~5층 전용 엘리베이터" },
+      { id: "4F-R-STAIR", floor: 4, num: "", name: "우측계단(1F~5F)", type: "stairs", wing: "우측동(EV)", x: 7.4, z: 6.8, w: 2.0, d: 2.0, h: 2.3, desc: "우측동 4층·5층 연결 계단" },
+      { id: "477", floor: 4, num: "477", name: "", type: "classroom", wing: "우측동(EV)", x: 11.2, z: 6.8, w: 4.8, d: 2.2, h: 2.3, desc: "청송관 4층 우측동 477호 (강의실명 공란)" },
+      { id: "474", floor: 4, num: "474", name: "", type: "classroom", wing: "우측동(EV)", x: 16.4, z: 6.8, w: 4.8, d: 2.2, h: 2.3, desc: "청송관 4층 우측동 474호 (강의실명 공란)" },
+      { id: "472", floor: 4, num: "472", name: "", type: "classroom", wing: "우측동(EV)", x: 20.8, z: 6.8, w: 3.4, d: 2.2, h: 2.3, desc: "청송관 4층 우측동 472호 (강의실명 공란)" },
+      { id: "466", floor: 4, num: "466", name: "", type: "classroom", wing: "우측동(EV)", x: 24.4, z: 8.7, w: 3.4, d: 6.0, h: 2.3, desc: "청송관 4층 우측동 466호 대형 공간 (강의실명 공란)" },
+      { id: "457", floor: 4, num: "457", name: "", type: "classroom", wing: "우측동(EV)", x: 8.6, z: 10.6, w: 2.6, d: 2.2, h: 2.3, desc: "청송관 4층 우측동 457호 (강의실명 공란)" },
+      { id: "459", floor: 4, num: "459", name: "", type: "classroom", wing: "우측동(EV)", x: 11.0, z: 10.6, w: 1.8, d: 2.2, h: 2.3, desc: "청송관 4층 우측동 459호 (강의실명 공란)" },
+      { id: "460", floor: 4, num: "460", name: "", type: "classroom", wing: "우측동(EV)", x: 12.9, z: 10.6, w: 1.8, d: 2.2, h: 2.3, desc: "청송관 4층 우측동 460호 (강의실명 공란)" },
+      { id: "461", floor: 4, num: "461", name: "", type: "classroom", wing: "우측동(EV)", x: 14.8, z: 10.6, w: 1.8, d: 2.2, h: 2.3, desc: "청송관 4층 우측동 461호 (강의실명 공란)" },
+      { id: "462", floor: 4, num: "462", name: "", type: "classroom", wing: "우측동(EV)", x: 16.7, z: 10.6, w: 1.8, d: 2.2, h: 2.3, desc: "청송관 4층 우측동 462호 (강의실명 공란)" },
+      { id: "463", floor: 4, num: "463", name: "", type: "classroom", wing: "우측동(EV)", x: 18.6, z: 10.6, w: 1.8, d: 2.2, h: 2.3, desc: "청송관 4층 우측동 463호 (강의실명 공란)" },
+      { id: "464", floor: 4, num: "464", name: "", type: "classroom", wing: "우측동(EV)", x: 21.2, z: 10.6, w: 2.8, d: 2.2, h: 2.3, desc: "청송관 4층 우측동 464호 (강의실명 공란)" },
+
+      // [4F 좌측동 - 엘리베이터 미보유 동 (4층까지만 존재, 반대편 4층 구조 복사 및 강의실명·호실명 공란)]
+      { id: "4F-L-STAIR", floor: 4, num: "", name: "좌측계단(최상층)", type: "stairs", wing: "좌측동(계단전용)", x: -2.0, z: -8.2, w: 2.2, d: 2.4, h: 2.3, desc: "좌측동 4층(최상층) 연결 좌측 계단 (엘리베이터 없음)" },
+      { id: "4L-M-WC", floor: 4, num: "", name: "남자화장실", type: "restroom_m", wing: "좌측동(계단전용)", x: -21.2, z: -8.2, w: 1.8, d: 1.8, h: 2.3, desc: "좌측동 4층 남자화장실 (우측동 4층 구조 복사)" },
+      { id: "4L-F-WC", floor: 4, num: "", name: "여자화장실", type: "restroom_f", wing: "좌측동(계단전용)", x: -19.3, z: -8.2, w: 1.8, d: 1.8, h: 2.3, desc: "좌측동 4층 여자화장실 (우측동 4층 구조 복사)" },
+      { id: "4L-COPY-1", floor: 4, num: "", name: "", type: "classroom", wing: "좌측동(계단전용)", x: -19.8, z: -4.6, w: 3.4, d: 4.4, h: 2.3, desc: "좌측동 4층 강의실 (우측동 4층 구조 복사 · 강의실명 공란)" },
+      { id: "4L-COPY-2", floor: 4, num: "", name: "", type: "classroom", wing: "좌측동(계단전용)", x: -15.4, z: -8.0, w: 4.8, d: 2.2, h: 2.3, desc: "좌측동 4층 강의실 (우측동 4층 구조 복사 · 강의실명 공란)" },
+      { id: "4L-COPY-3", floor: 4, num: "", name: "", type: "classroom", wing: "좌측동(계단전용)", x: -10.2, z: -8.0, w: 4.8, d: 2.2, h: 2.3, desc: "좌측동 4층 강의실 (우측동 4층 구조 복사 · 강의실명 공란)" },
+      { id: "4L-COPY-4", floor: 4, num: "", name: "", type: "classroom", wing: "좌측동(계단전용)", x: -5.8, z: -8.0, w: 3.4, d: 2.2, h: 2.3, desc: "좌측동 4층 강의실 (우측동 4층 구조 복사 · 강의실명 공란)" },
+      { id: "4L-COPY-5", floor: 4, num: "", name: "", type: "classroom", wing: "좌측동(계단전용)", x: -16.4, z: -4.2, w: 2.8, d: 2.2, h: 2.3, desc: "좌측동 4층 강의실 (우측동 4층 구조 복사 · 강의실명 공란)" },
+      { id: "4L-COPY-6", floor: 4, num: "", name: "", type: "classroom", wing: "좌측동(계단전용)", x: -13.9, z: -4.2, w: 1.8, d: 2.2, h: 2.3, desc: "좌측동 4층 강의실 (우측동 4층 구조 복사 · 강의실명 공란)" },
+      { id: "4L-COPY-7", floor: 4, num: "", name: "", type: "classroom", wing: "좌측동(계단전용)", x: -12.0, z: -4.2, w: 1.8, d: 2.2, h: 2.3, desc: "좌측동 4층 강의실 (우측동 4층 구조 복사 · 강의실명 공란)" },
+      { id: "4L-COPY-8", floor: 4, num: "", name: "", type: "classroom", wing: "좌측동(계단전용)", x: -10.1, z: -4.2, w: 1.8, d: 2.2, h: 2.3, desc: "좌측동 4층 강의실 (우측동 4층 구조 복사 · 강의실명 공란)" },
+      { id: "4L-COPY-9", floor: 4, num: "", name: "", type: "classroom", wing: "좌측동(계단전용)", x: -8.2, z: -4.2, w: 1.8, d: 2.2, h: 2.3, desc: "좌측동 4층 강의실 (우측동 4층 구조 복사 · 강의실명 공란)" },
+      { id: "4L-COPY-10", floor: 4, num: "", name: "", type: "classroom", wing: "좌측동(계단전용)", x: -6.3, z: -4.2, w: 1.8, d: 2.2, h: 2.3, desc: "좌측동 4층 강의실 (우측동 4층 구조 복사 · 강의실명 공란)" },
+      { id: "4L-COPY-11", floor: 4, num: "", name: "", type: "classroom", wing: "좌측동(계단전용)", x: -4.0, z: -4.2, w: 2.4, d: 2.2, h: 2.3, desc: "좌측동 4층 강의실 (우측동 4층 구조 복사 · 강의실명 공란)" },
+
+      // ================= 5F (우측동만 존재 - 좌측동 5층 없음) =================
+      // 수직 정렬: [555 남자화장실] - [556 여자화장실] - [5F-EV]
+      { id: "555", floor: 5, num: "555", name: "남자화장실", type: "restroom_m", wing: "우측동(EV)", x: 2.6, z: 9.8, w: 1.8, d: 2.2, h: 2.3, desc: "청송관 5층 우측동 555호 남자화장실" },
+      { id: "556", floor: 5, num: "556", name: "여자화장실", type: "restroom_f", wing: "우측동(EV)", x: 4.4, z: 9.8, w: 1.8, d: 2.2, h: 2.3, desc: "청송관 5층 우측동 556호 여자화장실 (엘리베이터 바로 좌측)" },
+      { id: "5F-EV", floor: 5, num: "", name: "엘리베이터(EV)", type: "elevator", wing: "우측동(EV)", x: 6.2, z: 9.8, w: 1.7, d: 2.2, h: 2.3, desc: "우측동 5층 전용 엘리베이터 종점" },
+      { id: "5F-R-STAIR", floor: 5, num: "", name: "우측계단(1F~5F)", type: "stairs", wing: "우측동(EV)", x: 7.4, z: 6.8, w: 2.0, d: 2.0, h: 2.3, desc: "우측동 5층 연결 계단 종점" },
+      { id: "577", floor: 5, num: "577", name: "", type: "classroom", wing: "우측동(EV)", x: 11.2, z: 6.8, w: 4.8, d: 2.2, h: 2.3, desc: "청송관 5층 우측동 577호 (강의실명 공란)" },
+      { id: "574", floor: 5, num: "574", name: "", type: "classroom", wing: "우측동(EV)", x: 16.4, z: 6.8, w: 4.8, d: 2.2, h: 2.3, desc: "청송관 5층 우측동 574호 (강의실명 공란)" },
+      { id: "572", floor: 5, num: "572", name: "", type: "classroom", wing: "우측동(EV)", x: 20.6, z: 6.8, w: 3.2, d: 2.2, h: 2.3, desc: "청송관 5층 우측동 572호 (강의실명 공란)" },
+      { id: "569", floor: 5, num: "569", name: "", type: "classroom", wing: "우측동(EV)", x: 24.2, z: 6.8, w: 3.6, d: 2.2, h: 2.3, desc: "청송관 5층 우측동 569호 (강의실명 공란)" },
+      { id: "557", floor: 5, num: "557", name: "", type: "classroom", wing: "우측동(EV)", x: 8.6, z: 10.6, w: 2.8, d: 2.2, h: 2.3, desc: "청송관 5층 우측동 557호 (강의실명 공란)" },
+      { id: "559", floor: 5, num: "559", name: "", type: "classroom", wing: "우측동(EV)", x: 12.2, z: 10.6, w: 3.8, d: 2.2, h: 2.3, desc: "청송관 5층 우측동 559호 (강의실명 공란)" },
+      { id: "562", floor: 5, num: "562", name: "", type: "classroom", wing: "우측동(EV)", x: 16.2, z: 10.6, w: 3.6, d: 2.2, h: 2.3, desc: "청송관 5층 우측동 562호 (강의실명 공란)" },
+      { id: "564", floor: 5, num: "564", name: "", type: "classroom", wing: "우측동(EV)", x: 20.2, z: 10.6, w: 3.6, d: 2.2, h: 2.3, desc: "청송관 5층 우측동 564호 (강의실명 공란)" },
+      { id: "568", floor: 5, num: "568", name: "", type: "classroom", wing: "우측동(EV)", x: 24.1, z: 10.6, w: 3.8, d: 2.2, h: 2.3, desc: "청송관 5층 우측동 568호 (강의실명 공란)" }
+    ];
+
+    const TYPE_STYLES = {
+      classroom:  { color: 0x93c5fd, edge: 0x3b82f6, name: "강의실/연구실" },
+      office:     { color: 0x7dd3fc, edge: 0x0284c7, name: "행정/휴게/출입" },
+      auditorium: { color: 0xc4b5fd, edge: 0x8b5cf6, name: "대형강당/홀" },
+      facility:   { color: 0xfdba74, edge: 0xea580c, name: "편의·지원시설" },
+      restroom_m: { color: 0x67e8f9, edge: 0x0891b2, name: "남자화장실" },
+      restroom_f: { color: 0xf9a8d4, edge: 0xdb2777, name: "여자화장실" },
+      stairs:     { color: 0x6ee7b7, edge: 0x059669, name: "계단" },
+      elevator:   { color: 0xfcd34d, edge: 0xd97706, name: "엘리베이터(EV)" }
+    };
+
+    const container = document.getElementById('canvas-container');
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0xf8fafc);
+    scene.fog = new THREE.FogExp2(0xf8fafc, 0.0028);
+
+    const camera = new THREE.PerspectiveCamera(42, window.innerWidth / window.innerHeight, 0.1, 650);
+    camera.position.set(2, 48, 58);
+
+    const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: "high-performance" });
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    container.appendChild(renderer.domElement);
+
+    const controls = new THREE.OrbitControls(camera, renderer.domElement);
+    controls.enableDamping = true;
+    controls.dampingFactor = 0.06;
+    controls.maxPolarAngle = Math.PI / 2 - 0.03;
+    controls.minDistance = 12;
+    controls.maxDistance = 150;
+    controls.target.set(2, 18, 0);
+
+    const ambientLight = new THREE.AmbientLight(0xffffff, 0.82);
+    scene.add(ambientLight);
+
+    const dirLight = new THREE.DirectionalLight(0xffffff, 0.58);
+    dirLight.position.set(32, 80, 44);
+    dirLight.castShadow = true;
+    dirLight.shadow.mapSize.width = 2048;
+    dirLight.shadow.mapSize.height = 2048;
+    scene.add(dirLight);
+
+    const fillLight = new THREE.DirectionalLight(0xe0f2fe, 0.34);
+    fillLight.position.set(-40, 30, -34);
+    scene.add(fillLight);
+
+    const groundGeo = new THREE.PlaneGeometry(260, 260);
+    const groundMat = new THREE.MeshStandardMaterial({ color: 0xf1f5f9, roughness: 0.92 });
+    const ground = new THREE.Mesh(groundGeo, groundMat);
+    ground.rotation.x = -Math.PI / 2;
+    ground.position.y = -0.3;
+    ground.receiveShadow = true;
+    scene.add(ground);
+
+    const gridHelper = new THREE.GridHelper(180, 45, 0xe2e8f0, 0xf1f5f9);
+    gridHelper.position.y = -0.28;
+    scene.add(gridHelper);
+
+    const interactiveMeshes = [];
+    const floorGroups = {};
+    let selectedMesh = null;
+    let currentFloorFilter = "ALL";
+    let targetSpacing = 9.0;
+    let currentSpacing = 9.0;
+    let routingMode = "shortest";
+
+    const verticalShaftGroup = new THREE.Group();
+    scene.add(verticalShaftGroup);
+
+    const routeVisualGroup = new THREE.Group();
+    scene.add(routeVisualGroup);
+    let activeRoutePlan = null;
+    let routePulseObjects = [];
+
+    function getDisplayTitle(room) {
+      if (!room.num && !room.name) return "";
+      if (!room.num) return room.name;
+      if (!room.name) return `${room.num}호`;
+      return `${room.num} ${room.name}`;
+    }
+
+    function getSelectorTitle(room) {
+      const disp = getDisplayTitle(room);
+      if (disp) return disp;
+      return "강의실(공란)";
+    }
+
+    function createLabelSprite(text, bgColor = "rgba(255, 255, 255, 0.94)", textColor = "#0f172a", scale = 1.0) {
+      const canvas = document.createElement('canvas');
+      const ctx = canvas.getContext('2d');
+      canvas.width = 640;
+      canvas.height = 160;
+
+      ctx.font = "bold 42px 'Noto Sans KR', sans-serif";
+      const textMetrics = ctx.measureText(text);
+      const boxWidth = Math.min(600, Math.max(140, textMetrics.width + 64));
+      const boxHeight = 82;
+      const x = (canvas.width - boxWidth) / 2;
+      const y = (canvas.height - boxHeight) / 2;
+
+      ctx.fillStyle = bgColor;
+      ctx.beginPath();
+      if (ctx.roundRect) {
+        ctx.roundRect(x, y, boxWidth, boxHeight, 24);
+      } else {
+        ctx.rect(x, y, boxWidth, boxHeight);
+      }
+      ctx.fill();
+
+      ctx.strokeStyle = "rgba(15, 23, 42, 0.22)";
+      ctx.lineWidth = 4;
+      ctx.stroke();
+
+      ctx.fillStyle = textColor;
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText(text, canvas.width / 2, canvas.height / 2 + 2);
+
+      const texture = new THREE.CanvasTexture(canvas);
+      texture.minFilter = THREE.LinearFilter;
+      const spriteMat = new THREE.SpriteMaterial({ map: texture, transparent: true, depthTest: false });
+      const sprite = new THREE.Sprite(spriteMat);
+      sprite.scale.set(4.5 * scale, 1.12 * scale, 1);
+      sprite.renderOrder = 10;
+      return sprite;
+    }
+
+    function getStairCoords(side) {
+      if (side === "left") return { x: -2.0, z: -8.2 };
+      if (side === "center") return { x: -2.8, z: 1.6 };
+      return { x: 7.4, z: 6.8 }; // right
+    }
+
+    function getElevatorCoords() {
+      return { x: 6.2, z: 9.8 };
+    }
+
+    function rebuildVerticalShafts() {
+      while (verticalShaftGroup.children.length > 0) {
+        verticalShaftGroup.remove(verticalShaftGroup.children[0]);
+      }
+
+      if (currentFloorFilter !== "ALL") return;
+
+      const isRightStairHL = activeRoutePlan && activeRoutePlan.usedRightStair;
+      const isLeftStairHL = activeRoutePlan && activeRoutePlan.usedLeftStair;
+      const isCenterStairHL = activeRoutePlan && activeRoutePlan.usedCenterStair;
+      const isElevHL = activeRoutePlan && activeRoutePlan.usedElev;
+
+      // 1. 우측동 엘리베이터(EV) 샤프트 (1F ~ 5F 동일 X/Z 라인)
+      const ePos = getElevatorCoords();
+      for (let f = 1; f <= 4; f++) {
+        const y1 = (f - 1) * currentSpacing + 2.38;
+        const y2 = f * currentSpacing + 0.08;
+        if (y2 > y1) {
+          const curve = new THREE.LineCurve3(
+            new THREE.Vector3(ePos.x, y1, ePos.z),
+            new THREE.Vector3(ePos.x, y2, ePos.z)
+          );
+          const geo = new THREE.TubeGeometry(curve, 8, 0.16, 8, false);
+          const mat = new THREE.MeshStandardMaterial({
+            color: isElevHL ? 0x2563eb : 0xfcd34d,
+            transparent: true,
+            opacity: isElevHL ? 0.92 : 0.62
+          });
+          verticalShaftGroup.add(new THREE.Mesh(geo, mat));
+        }
+      }
+
+      // 2. 우측계단 (1F ~ 5F 연결)
+      const rPos = getStairCoords("right");
+      for (let f = 1; f <= 4; f++) {
+        const yStart = (f - 1) * currentSpacing + 0.12;
+        const yEnd = f * currentSpacing + 0.12;
+        buildStairFlightMesh(rPos.x, rPos.z, yStart, yEnd, isRightStairHL);
+      }
+
+      // 3. 좌측계단 (1F ~ 4F까지만 연결 - 좌측동은 4층까지만 존재)
+      const lPos = getStairCoords("left");
+      for (let f = 1; f <= 3; f++) {
+        const yStart = (f - 1) * currentSpacing + 0.12;
+        const yEnd = f * currentSpacing + 0.12;
+        buildStairFlightMesh(lPos.x, lPos.z, yStart, yEnd, isLeftStairHL);
+      }
+
+      // 4. 중앙계단 (1F ~ 3F 통합 건물 연결)
+      const cPos = getStairCoords("center");
+      for (let f = 1; f <= 2; f++) {
+        const yStart = (f - 1) * currentSpacing + 0.12;
+        const yEnd = f * currentSpacing + 0.12;
+        buildStairFlightMesh(cPos.x, cPos.z, yStart, yEnd, isCenterStairHL);
+      }
+    }
+
+    function buildStairFlightMesh(cx, cz, yStart, yEnd, highlighted) {
+      const yMid = (yStart + yEnd) / 2;
+      const stepMat = new THREE.MeshStandardMaterial({
+        color: highlighted ? 0x10b981 : 0x6ee7b7,
+        emissive: highlighted ? 0x059669 : 0x000000,
+        emissiveIntensity: highlighted ? 0.45 : 0,
+        roughness: 0.35
+      });
+      const edgeMat = new THREE.LineBasicMaterial({
+        color: highlighted ? 0x047857 : 0x059669,
+        transparent: true,
+        opacity: 0.78
+      });
+
+      const shaftBoxGeo = new THREE.BoxGeometry(1.9, yEnd - yStart, 2.0);
+      const shaftWire = new THREE.LineSegments(new THREE.EdgesGeometry(shaftBoxGeo), new THREE.LineBasicMaterial({
+        color: highlighted ? 0x059669 : 0x34d399,
+        transparent: true,
+        opacity: 0.4
+      }));
+      shaftWire.position.set(cx, yMid, cz);
+      verticalShaftGroup.add(shaftWire);
+
+      for (let i = 0; i < 7; i++) {
+        const t = (i + 0.5) / 7;
+        const sy = yStart + (yMid - yStart) * t;
+        const sz = (cz + 0.55) - 1.1 * t;
+        const stepGeo = new THREE.BoxGeometry(0.8, 0.15, 0.2);
+        const step = new THREE.Mesh(stepGeo, stepMat);
+        step.position.set(cx - 0.45, sy, sz);
+        step.add(new THREE.LineSegments(new THREE.EdgesGeometry(stepGeo), edgeMat));
+        verticalShaftGroup.add(step);
+      }
+
+      for (let i = 0; i < 7; i++) {
+        const t = (i + 0.5) / 7;
+        const sy = yMid + (yEnd - yMid) * t;
+        const sz = (cz - 0.55) + 1.1 * t;
+        const stepGeo = new THREE.BoxGeometry(0.8, 0.15, 0.2);
+        const step = new THREE.Mesh(stepGeo, stepMat);
+        step.position.set(cx + 0.45, sy, sz);
+        step.add(new THREE.LineSegments(new THREE.EdgesGeometry(stepGeo), edgeMat));
+        verticalShaftGroup.add(step);
+      }
+    }
+
+    function createRoomBlock(room) {
+      const style = TYPE_STYLES[room.type] || TYPE_STYLES.classroom;
+      const isStairs = room.type === 'stairs';
+      const meshGroup = new THREE.Group();
+      const slabTopY = 0.08;
+
+      const isRouteActive = activeRoutePlan !== null;
+      const hVal = isStairs ? 0.18 : room.h;
+      const geometry = new THREE.BoxGeometry(room.w - 0.1, hVal, room.d - 0.1);
+      const material = new THREE.MeshStandardMaterial({
+        color: style.color,
+        roughness: 0.42,
+        metalness: 0.05,
+        transparent: true,
+        opacity: isRouteActive ? 0.34 : 0.94
+      });
+
+      const mesh = new THREE.Mesh(geometry, material);
+      mesh.castShadow = true;
+      mesh.receiveShadow = true;
+
+      const edges = new THREE.EdgesGeometry(geometry);
+      const lineMat = new THREE.LineBasicMaterial({
+        color: style.edge,
+        transparent: true,
+        opacity: isRouteActive ? 0.25 : 0.7
+      });
+      mesh.add(new THREE.LineSegments(edges, lineMat));
+      meshGroup.add(mesh);
+      meshGroup.position.set(room.x, slabTopY + hVal / 2, room.z);
+
+      const labelText = getDisplayTitle(room);
+      if (labelText) {
+        const isSpecial = isStairs || room.type === 'elevator' || room.type === 'restroom_m' || room.type === 'restroom_f';
+        const isCompact = room.w < 2.1;
+        const labelScale = isSpecial ? 0.72 : (isCompact ? 0.58 : (room.w >= 4.0 ? 0.86 : 0.72));
+        const bg = isStairs ? "rgba(209, 250, 229, 0.95)" :
+                   room.type === 'elevator' ? "rgba(254, 243, 199, 0.95)" :
+                   room.type === 'restroom_m' ? "rgba(207, 250, 254, 0.95)" :
+                   room.type === 'restroom_f' ? "rgba(252, 231, 243, 0.95)" :
+                   "rgba(255, 255, 255, 0.94)";
+        const sprite = createLabelSprite(labelText, bg, "#0f172a", labelScale);
+        sprite.position.set(0, hVal / 2 + 0.52, 0);
+        meshGroup.add(sprite);
+      }
+
+      const mainTargetMesh = meshGroup.children[0];
+      mainTargetMesh.userData = {
+        ...room,
+        displayTitle: getDisplayTitle(room) || "강의실(공란)",
+        typeName: style.name,
+        originalColor: style.color,
+        groupRef: meshGroup
+      };
+
+      interactiveMeshes.push(mainTargetMesh);
+      return meshGroup;
+    }
+
+    function buildCheongsongBuilding() {
+      const slabMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.85 });
+      const slabEdgeMat = new THREE.LineBasicMaterial({ color: 0xcbd5e1, transparent: true, opacity: 0.85 });
+
+      for (let f = 1; f <= 5; f++) {
+        const floorGroup = new THREE.Group();
+        floorGroup.position.y = (f - 1) * currentSpacing;
+        floorGroups[f] = floorGroup;
+        scene.add(floorGroup);
+
+        const floorBadge = createLabelSprite(`${f}F`, "rgba(15, 23, 42, 0.92)", "#ffffff", 1.15);
+        floorBadge.position.set(f === 5 ? -2.0 : -23.8, 2.2, 0);
+        floorGroup.add(floorBadge);
+
+        const addSeamlessSlab = (minX, maxX, minZ, maxZ) => {
+          const width = maxX - minX;
+          const depth = maxZ - minZ;
+          const slabGeo = new THREE.BoxGeometry(width, 0.12, depth);
+          const slab = new THREE.Mesh(slabGeo, slabMat);
+          slab.position.set((minX + maxX) / 2, 0.04, (minZ + maxZ) / 2);
+          slab.receiveShadow = true;
+          slab.add(new THREE.LineSegments(new THREE.EdgesGeometry(slabGeo), slabEdgeMat));
+          floorGroup.add(slab);
+        };
+
+        if (f <= 3) {
+          // 1~3층: 좌측동·중앙부·우측동이 모두 연결된 통합 대건물
+          addSeamlessSlab(-20.2, 4.6, -12.8, -2.2);
+          addSeamlessSlab(-9.4, 8.2, -2.5, 8.6);
+          addSeamlessSlab(1.2, f === 1 ? 15.2 : 26.2, 5.4, 12.4);
+        } else if (f === 4) {
+          // 4층: 좌측동(엘리베이터 미보유 동 - 반대편 4층 복사) + 우측동(엘리베이터 보유 동) 분리 슬래브
+          addSeamlessSlab(-22.6, -0.4, -9.8, -2.6);
+          addSeamlessSlab(1.2, 26.8, 5.4, 12.4);
+        } else {
+          // 5층: 우측동(엘리베이터 보유 동)만 존재 (좌측동 5층 없음)
+          addSeamlessSlab(1.2, 26.6, 5.4, 12.4);
+        }
+
+        const floorRooms = CHEONGSONG_ROOMS.filter(r => r.floor === f);
+        floorRooms.forEach(room => {
+          const block = createRoomBlock(room);
+          floorGroup.add(block);
+        });
+      }
+
+      rebuildVerticalShafts();
+      populateRoomSelectors();
+    }
+
+    function populateRoomSelectors() {
+      const selStart = document.getElementById('select-start');
+      const selEnd = document.getElementById('select-end');
+      if (!selStart || !selEnd) return;
+
+      for (let f = 1; f <= 5; f++) {
+        const roomsOnFloor = interactiveMeshes
+          .map(m => m.userData)
+          .filter(u => u.floor === f && u.type !== 'stairs');
+
+        [selStart, selEnd].forEach(sel => {
+          const optGroup = document.createElement('optgroup');
+          optGroup.label = f === 5 ? "5층 (우측동·EV)" : (f === 4 ? "4층 (좌·우측 분리동)" : `${f}층 (${f}F)`);
+          roomsOnFloor.forEach(u => {
+            const opt = document.createElement('option');
+            opt.value = u.id;
+            opt.textContent = `${f}F · ${getSelectorTitle(u)} (${u.wing})`;
+            optGroup.appendChild(opt);
+          });
+          sel.appendChild(optGroup);
+        });
+      }
+    }
+
+    function findMeshByIdOrQuery(val) {
+      if (!val) return null;
+      const byId = interactiveMeshes.find(m => m.userData.id === val);
+      if (byId) return byId;
+
+      const raw = val.trim().toLowerCase().replace(/호$/, "");
+      let exactNum = interactiveMeshes.find(m => m.userData.num && m.userData.num.toLowerCase() === raw);
+      if (exactNum) return exactNum;
+
+      return interactiveMeshes.find(m => {
+        const u = m.userData;
+        const full = `${u.floor}f ${u.displayTitle}`.toLowerCase();
+        return full.includes(raw) || u.displayTitle.toLowerCase().includes(raw);
+      });
+    }
+
+    function getCorridorWaypoint(u) {
+      if (u.wing.startsWith("좌측동")) {
+        return { x: Math.max(-18.5, Math.min(-2.0, u.x)), z: -6.1 };
+      }
+      if (u.wing === "중앙부") {
+        return { x: Math.max(-4.5, Math.min(3.5, u.x)), z: 2.0 };
+      }
+      // 우측동 중앙 복도
+      return { x: Math.max(3.0, Math.min(24.0, u.x)), z: 8.6 };
+    }
+
+    function buildSameFloorPath(floor, uStart, ptStart, uEnd, ptEnd) {
+      const pts = [ptStart];
+      const wSideS = uStart.wing.startsWith("좌측동");
+      const wSideE = uEnd.wing.startsWith("좌측동");
+      const eSideS = uStart.wing.startsWith("우측동");
+      const eSideE = uEnd.wing.startsWith("우측동");
+
+      const leftHub = { x: -2.0, z: -6.1 };
+      const centerHub = { x: 0.4, z: 2.0 };
+      const rightHub = { x: 6.2, z: 8.6 };
+
+      if (wSideS && !wSideE) {
+        pts.push(leftHub, centerHub);
+        if (eSideE) pts.push(rightHub);
+      } else if (eSideS && !eSideE) {
+        pts.push(rightHub, centerHub);
+        if (wSideE) pts.push(leftHub);
+      } else if (!wSideS && !eSideS) {
+        if (wSideE) pts.push(leftHub);
+        if (eSideE) pts.push(rightHub);
+      }
+
+      pts.push(ptEnd);
+      let dist = 0;
+      for (let i = 0; i < pts.length - 1; i++) {
+        dist += Math.hypot(pts[i + 1].x - pts[i].x, pts[i + 1].z - pts[i].z);
+      }
+      return { points: pts, distance: dist };
+    }
+
+    function computeAndRenderRoute() {
+      const startVal = document.getElementById('select-start').value;
+      const endVal = document.getElementById('select-end').value;
+      const preferElev = routingMode === 'barrierfree';
+
+      if (!startVal || !endVal) {
+        clearActiveRoute(false);
+        return;
+      }
+
+      const startMesh = findMeshByIdOrQuery(startVal);
+      const endMesh = findMeshByIdOrQuery(endVal);
+      if (!startMesh || !endMesh || startMesh === endMesh) {
+        if (startMesh === endMesh) showToast("출발지와 도착지가 동일합니다.");
+        return;
+      }
+
+      const sInfo = startMesh.userData;
+      const eInfo = endMesh.userData;
+
+      if (activeRoutePlan && activeRoutePlan.startMesh) {
+        activeRoutePlan.startMesh.material.color.setHex(activeRoutePlan.startMesh.userData.originalColor);
+        activeRoutePlan.startMesh.material.emissive.setHex(0x000000);
+      }
+
+      interactiveMeshes.forEach(m => {
+        m.material.opacity = 0.28;
+        if (m.children[0] && m.children[0].material) m.children[0].material.opacity = 0.25;
+      });
+
+      const sPt = getCorridorWaypoint(sInfo);
+      const ePt = getCorridorWaypoint(eInfo);
+      const routeLegs = [];
+      const verticalSegments = [];
+      let usedRightStair = false;
+      let usedLeftStair = false;
+      let usedCenterStair = false;
+      let usedElev = false;
+      let totalDist = 0;
+
+      const involvesLeft4F = (sInfo.floor === 4 && sInfo.wing.startsWith("좌측동")) || (eInfo.floor === 4 && eInfo.wing.startsWith("좌측동"));
+
+      if (sInfo.floor === eInfo.floor) {
+        // 4층 좌·우측동은 상부에서 분리되어 있으므로 3층 통합 복도를 경유하여 안내
+        if (sInfo.floor === 4 && sInfo.wing !== eInfo.wing) {
+          const lStair4 = getStairCoords("left");
+          const rStair3 = getStairCoords("right");
+          const ev3 = getElevatorCoords();
+
+          if (sInfo.wing.startsWith("좌측동")) {
+            const target3 = preferElev ? ev3 : rStair3;
+            const l1 = buildSameFloorPath(4, sInfo, sPt, { wing: "좌측동" }, lStair4);
+            const l2 = buildSameFloorPath(3, { wing: "좌측동" }, lStair4, { wing: "우측동" }, target3);
+            const l3 = buildSameFloorPath(4, { wing: "우측동" }, target3, eInfo, ePt);
+            routeLegs.push({ floor: 4, points: l1.points }, { floor: 3, points: l2.points }, { floor: 4, points: l3.points });
+            verticalSegments.push(
+              { type: "left_stair", fromFloor: 4, toFloor: 3, pt: lStair4 },
+              { type: preferElev ? "elevator" : "right_stair", fromFloor: 3, toFloor: 4, pt: target3 }
+            );
+            usedLeftStair = true;
+            if (preferElev) usedElev = true; else usedRightStair = true;
+            totalDist = l1.distance + l2.distance + l3.distance;
+            if (preferElev) showToast("좌측동 4층은 계단 전용 구역으로 3층에서 우측동 EV로 환승합니다.");
+          } else {
+            const source3 = preferElev ? ev3 : rStair3;
+            const l1 = buildSameFloorPath(4, sInfo, sPt, { wing: "우측동" }, source3);
+            const l2 = buildSameFloorPath(3, { wing: "우측동" }, source3, { wing: "좌측동" }, lStair4);
+            const l3 = buildSameFloorPath(4, { wing: "좌측동" }, lStair4, eInfo, ePt);
+            routeLegs.push({ floor: 4, points: l1.points }, { floor: 3, points: l2.points }, { floor: 4, points: l3.points });
+            verticalSegments.push(
+              { type: preferElev ? "elevator" : "right_stair", fromFloor: 4, toFloor: 3, pt: source3 },
+              { type: "left_stair", fromFloor: 3, toFloor: 4, pt: lStair4 }
+            );
+            if (preferElev) usedElev = true; else usedRightStair = true;
+            usedLeftStair = true;
+            totalDist = l1.distance + l2.distance + l3.distance;
+            if (preferElev) showToast("좌측동 4층은 계단 전용 구역으로 3층에서 좌측계단을 이용합니다.");
+          }
+        } else {
+          const leg = buildSameFloorPath(sInfo.floor, sInfo, sPt, eInfo, ePt);
+          routeLegs.push({ floor: sInfo.floor, points: leg.points });
+          totalDist = leg.distance;
+        }
+      } else {
+        // 층간 이동
+        const canUseLeftStairDirect = !preferElev && sInfo.floor <= 4 && eInfo.floor <= 4 && sInfo.wing.startsWith("좌측동") && eInfo.wing.startsWith("좌측동");
+        const canUseCenterStairDirect = !preferElev && sInfo.floor <= 3 && eInfo.floor <= 3 && sInfo.wing === "중앙부" && eInfo.wing === "중앙부";
+
+        if (canUseLeftStairDirect) {
+          const lPt = getStairCoords("left");
+          const l1 = buildSameFloorPath(sInfo.floor, sInfo, sPt, { wing: "좌측동" }, lPt);
+          const l2 = buildSameFloorPath(eInfo.floor, { wing: "좌측동" }, lPt, eInfo, ePt);
+          routeLegs.push({ floor: sInfo.floor, points: l1.points }, { floor: eInfo.floor, points: l2.points });
+          verticalSegments.push({ type: "left_stair", fromFloor: sInfo.floor, toFloor: eInfo.floor, pt: lPt });
+          usedLeftStair = true;
+          totalDist = l1.distance + l2.distance;
+        } else if (canUseCenterStairDirect) {
+          const cPt = getStairCoords("center");
+          const l1 = buildSameFloorPath(sInfo.floor, sInfo, sPt, { wing: "중앙부" }, cPt);
+          const l2 = buildSameFloorPath(eInfo.floor, { wing: "중앙부" }, cPt, eInfo, ePt);
+          routeLegs.push({ floor: sInfo.floor, points: l1.points }, { floor: eInfo.floor, points: l2.points });
+          verticalSegments.push({ type: "center_stair", fromFloor: sInfo.floor, toFloor: eInfo.floor, pt: cPt });
+          usedCenterStair = true;
+          totalDist = l1.distance + l2.distance;
+        } else if (sInfo.floor === 4 && sInfo.wing.startsWith("좌측동")) {
+          // 좌측동 4층 출발 -> 좌측계단으로 3층 하강 -> 우측동 EV 또는 우측계단으로 목적 층 이동
+          const lPt = getStairCoords("left");
+          const rTarget = preferElev ? getElevatorCoords() : getStairCoords("right");
+          const l1 = buildSameFloorPath(4, sInfo, sPt, { wing: "좌측동" }, lPt);
+          const l2 = buildSameFloorPath(3, { wing: "좌측동" }, lPt, { wing: "우측동" }, rTarget);
+          routeLegs.push({ floor: 4, points: l1.points }, { floor: 3, points: l2.points });
+          verticalSegments.push({ type: "left_stair", fromFloor: 4, toFloor: 3, pt: lPt });
+          usedLeftStair = true;
+          totalDist = l1.distance + l2.distance;
+
+          if (eInfo.floor !== 3) {
+            const l3 = buildSameFloorPath(eInfo.floor, { wing: "우측동" }, rTarget, eInfo, ePt);
+            routeLegs.push({ floor: eInfo.floor, points: l3.points });
+            verticalSegments.push({ type: preferElev ? "elevator" : "right_stair", fromFloor: 3, toFloor: eInfo.floor, pt: rTarget });
+            if (preferElev) usedElev = true; else usedRightStair = true;
+            totalDist += l3.distance;
+          } else {
+            const l2Direct = buildSameFloorPath(3, { wing: "좌측동" }, lPt, eInfo, ePt);
+            routeLegs[1] = { floor: 3, points: l2Direct.points };
+            totalDist = l1.distance + l2Direct.distance;
+          }
+          if (preferElev) showToast("좌측동 4층은 엘리베이터가 없어 좌측계단으로 3층 이동 후 EV를 이용합니다.");
+        } else if (eInfo.floor === 4 && eInfo.wing.startsWith("좌측동")) {
+          // 타 층 출발 -> 3층 이동 -> 좌측계단으로 좌측동 4층 상승
+          const rSource = preferElev ? getElevatorCoords() : getStairCoords("right");
+          const lPt = getStairCoords("left");
+          if (sInfo.floor !== 3) {
+            const l1 = buildSameFloorPath(sInfo.floor, sInfo, sPt, { wing: "우측동" }, rSource);
+            const l2 = buildSameFloorPath(3, { wing: "우측동" }, rSource, { wing: "좌측동" }, lPt);
+            const l3 = buildSameFloorPath(4, { wing: "좌측동" }, lPt, eInfo, ePt);
+            routeLegs.push({ floor: sInfo.floor, points: l1.points }, { floor: 3, points: l2.points }, { floor: 4, points: l3.points });
+            verticalSegments.push(
+              { type: preferElev ? "elevator" : "right_stair", fromFloor: sInfo.floor, toFloor: 3, pt: rSource },
+              { type: "left_stair", fromFloor: 3, toFloor: 4, pt: lPt }
+            );
+            if (preferElev) usedElev = true; else usedRightStair = true;
+            usedLeftStair = true;
+            totalDist = l1.distance + l2.distance + l3.distance;
+          } else {
+            const l1 = buildSameFloorPath(3, sInfo, sPt, { wing: "좌측동" }, lPt);
+            const l2 = buildSameFloorPath(4, { wing: "좌측동" }, lPt, eInfo, ePt);
+            routeLegs.push({ floor: 3, points: l1.points }, { floor: 4, points: l2.points });
+            verticalSegments.push({ type: "left_stair", fromFloor: 3, toFloor: 4, pt: lPt });
+            usedLeftStair = true;
+            totalDist = l1.distance + l2.distance;
+          }
+          if (preferElev) showToast("좌측동 4층은 엘리베이터 미연결 구역으로 3층에서 좌측계단을 이용합니다.");
+        } else {
+          // 우측동 엘리베이터(EV) 또는 우측계단 직통 수직 이동 (1F ~ 5F)
+          const vPt = preferElev ? getElevatorCoords() : getStairCoords("right");
+          const l1 = buildSameFloorPath(sInfo.floor, sInfo, sPt, { wing: "우측동" }, vPt);
+          const l2 = buildSameFloorPath(eInfo.floor, { wing: "우측동" }, vPt, eInfo, ePt);
+          routeLegs.push({ floor: sInfo.floor, points: l1.points }, { floor: eInfo.floor, points: l2.points });
+          verticalSegments.push({ type: preferElev ? "elevator" : "right_stair", fromFloor: sInfo.floor, toFloor: eInfo.floor, pt: vPt });
+          if (preferElev) usedElev = true; else usedRightStair = true;
+          totalDist = l1.distance + l2.distance;
+        }
+      }
+
+      activeRoutePlan = {
+        startMesh,
+        endMesh,
+        routeLegs,
+        verticalSegments,
+        usedRightStair,
+        usedLeftStair,
+        usedCenterStair,
+        usedElev,
+        preferElev
+      };
+
+      if (verticalSegments.length > 0) {
+        if (currentFloorFilter !== "ALL") setFloorFilter("ALL");
+      } else {
+        setFloorFilter(String(sInfo.floor));
+      }
+
+      rebuildVerticalShafts();
+      rebuildRoute3DGeometry();
+      updateRouteSummaryUI(sInfo, eInfo, verticalSegments, totalDist, preferElev);
+      expandBottomSheet();
+
+      selectRoom(endMesh, false);
+      startMesh.material.opacity = 0.92;
+      startMesh.material.color.setHex(0xbfdbfe);
+      startMesh.material.emissive.setHex(0x2563eb);
+      startMesh.material.emissiveIntensity = 0.3;
+
+      const midY = ((sInfo.floor - 1 + eInfo.floor - 1) / 2) * targetSpacing;
+      if (verticalSegments.length > 0) {
+        smoothFocusCamera(new THREE.Vector3(2, midY, 0), new THREE.Vector3(2, 48, 58));
+      } else {
+        smoothFocusCamera(new THREE.Vector3(2, 1, 0), new THREE.Vector3(2, 36, 38));
+      }
+    }
+
+    function rebuildRoute3DGeometry() {
+      while (routeVisualGroup.children.length > 0) {
+        routeVisualGroup.remove(routeVisualGroup.children[0]);
+      }
+      routePulseObjects = [];
+
+      if (!activeRoutePlan) return;
+
+      const { startMesh, endMesh, routeLegs, verticalSegments } = activeRoutePlan;
+      const sFloor = startMesh.userData.floor;
+      const eFloor = endMesh.userData.floor;
+      const sY = currentFloorFilter === "ALL" ? (sFloor - 1) * currentSpacing + 0.65 : 0.65;
+      const eY = currentFloorFilter === "ALL" ? (eFloor - 1) * currentSpacing + 0.65 : 0.65;
+
+      const sWorld = new THREE.Vector3();
+      const eWorld = new THREE.Vector3();
+      startMesh.getWorldPosition(sWorld);
+      endMesh.getWorldPosition(eWorld);
+
+      const pathPoints = [];
+      pathPoints.push(new THREE.Vector3(sWorld.x, sY, sWorld.z));
+
+      routeLegs.forEach((leg, idx) => {
+        const legY = currentFloorFilter === "ALL" ? (leg.floor - 1) * currentSpacing + 0.65 : 0.65;
+        leg.points.forEach(p => {
+          pathPoints.push(new THREE.Vector3(p.x, legY, p.z));
+        });
+
+        if (idx < verticalSegments.length && currentFloorFilter === "ALL") {
+          const seg = verticalSegments[idx];
+          const yTo = (seg.toFloor - 1) * currentSpacing + 0.65;
+          pathPoints.push(new THREE.Vector3(seg.pt.x, yTo, seg.pt.z));
+        }
+      });
+
+      pathPoints.push(new THREE.Vector3(eWorld.x, eY, eWorld.z));
+
+      const curvePath = new THREE.CurvePath();
+      for (let i = 0; i < pathPoints.length - 1; i++) {
+        if (pathPoints[i].distanceTo(pathPoints[i + 1]) > 0.04) {
+          curvePath.add(new THREE.LineCurve3(pathPoints[i], pathPoints[i + 1]));
+        }
+      }
+
+      const routeColor = 0xe11d48;
+      const tubeGeo = new THREE.TubeGeometry(curvePath, 160, 0.18, 10, false);
+      const tubeMat = new THREE.MeshStandardMaterial({
+        color: routeColor,
+        emissive: 0xbe123c,
+        emissiveIntensity: 0.45,
+        roughness: 0.25
+      });
+      const tubeMesh = new THREE.Mesh(tubeGeo, tubeMat);
+      tubeMesh.renderOrder = 5;
+      routeVisualGroup.add(tubeMesh);
+
+      const startPin = createLabelSprite(`출발: ${startMesh.userData.displayTitle}`, "rgba(15, 23, 42, 0.94)", "#ffffff", 0.88);
+      startPin.position.set(sWorld.x, sY + 2.6, sWorld.z);
+      routeVisualGroup.add(startPin);
+
+      const endPin = createLabelSprite(`도착: ${endMesh.userData.displayTitle}`, "rgba(225, 29, 72, 0.96)", "#ffffff", 0.92);
+      endPin.position.set(eWorld.x, eY + 2.6, eWorld.z);
+      routeVisualGroup.add(endPin);
+
+      if (currentFloorFilter === "ALL") {
+        verticalSegments.forEach(seg => {
+          const y1 = (seg.fromFloor - 1) * currentSpacing + 0.65;
+          const y2 = (seg.toFloor - 1) * currentSpacing + 0.65;
+          const midY = (y1 + y2) / 2;
+
+          const labelText = seg.type === "elevator"
+            ? `엘리베이터 (${seg.fromFloor}F→${seg.toFloor}F)`
+            : seg.type === "left_stair"
+            ? `좌측계단 (${seg.fromFloor}F→${seg.toFloor}F)`
+            : seg.type === "center_stair"
+            ? `중앙계단 (${seg.fromFloor}F→${seg.toFloor}F)`
+            : `우측계단 (${seg.fromFloor}F→${seg.toFloor}F)`;
+
+          const badgeBg = seg.type === "elevator" ? "rgba(37, 99, 235, 0.94)" : "rgba(5, 150, 105, 0.94)";
+          const shaftLabel = createLabelSprite(labelText, badgeBg, "#ffffff", 0.85);
+          shaftLabel.position.set(seg.pt.x, midY, seg.pt.z);
+          routeVisualGroup.add(shaftLabel);
+        });
+      }
+
+      const pulseRing = new THREE.Mesh(
+        new THREE.RingGeometry(0.85, 1.35, 32),
+        new THREE.MeshBasicMaterial({ color: routeColor, side: THREE.DoubleSide, transparent: true, opacity: 0.75 })
+      );
+      pulseRing.rotation.x = -Math.PI / 2;
+      pulseRing.position.set(eWorld.x, eY - 0.5, eWorld.z);
+      routeVisualGroup.add(pulseRing);
+      routePulseObjects.push({ ring: pulseRing });
+    }
+
+    function updateRouteSummaryUI(sInfo, eInfo, verticalSegments, walkDist, preferElev) {
+      const summaryBox = document.getElementById('route-summary');
+      const modeBadge = document.getElementById('route-mode-badge');
+      const timeDist = document.getElementById('route-time-dist');
+      const stepsList = document.getElementById('route-steps');
+      const statusPill = document.getElementById('route-status-pill');
+
+      const meters = Math.round(walkDist * 1.4);
+      const floorDiff = Math.abs(eInfo.floor - sInfo.floor);
+      const seconds = Math.round(meters / 1.15 + floorDiff * (preferElev ? 14 : 11));
+      const mins = Math.floor(seconds / 60);
+      const secs = seconds % 60;
+
+      const modeTag = preferElev ? " (계단 없음)" : "";
+      modeBadge.textContent = `${sInfo.floor}F ${sInfo.displayTitle} → ${eInfo.floor}F ${eInfo.displayTitle}${modeTag}`;
+      timeDist.textContent = `약 ${mins > 0 ? mins + "분 " : ""}${secs}초 · ${meters}m`;
+
+      const steps = [];
+      steps.push(`<strong>${sInfo.floor}F ${sInfo.displayTitle}</strong> (${sInfo.wing})에서 복도로 나옵니다.`);
+
+      if (verticalSegments.length === 0) {
+        steps.push(`${sInfo.floor}층 복도를 따라 <strong>${eInfo.displayTitle}</strong> 방향으로 이동합니다.`);
+      } else {
+        verticalSegments.forEach(seg => {
+          const name = seg.type === "elevator" ? "우측동 엘리베이터(EV)" :
+                       seg.type === "left_stair" ? "좌측동 좌측계단" :
+                       seg.type === "center_stair" ? "중앙계단" : "우측동 우측계단";
+          steps.push(`<strong>${name}</strong>을 이용해 <span class="text-rose-600 font-bold">${seg.toFloor}층(${seg.toFloor}F)</span>으로 이동합니다.`);
+        });
+        steps.push(`${eInfo.floor}층 복도 진입 후 <strong>${eInfo.wing}</strong> 방면으로 이동합니다.`);
+      }
+      steps.push(`<strong>${eInfo.floor}F ${eInfo.displayTitle}</strong>에 도착합니다.`);
+
+      stepsList.innerHTML = steps.map((html, idx) => `
+        <li class="flex items-start gap-2">
+          <span class="w-4 h-4 rounded-full bg-rose-600 text-white text-[10px] font-bold flex items-center justify-center shrink-0 mt-0.5">${idx + 1}</span>
+          <span class="leading-snug">${html}</span>
+        </li>
+      `).join('');
+
+      summaryBox.classList.remove('hidden');
+      statusPill.classList.remove('hidden');
+    }
+
+    function clearActiveRoute(resetSelects = true) {
+      if (activeRoutePlan) {
+        const sMesh = activeRoutePlan.startMesh;
+        sMesh.material.color.setHex(sMesh.userData.originalColor);
+        sMesh.material.emissive.setHex(0x000000);
+      }
+      activeRoutePlan = null;
+      routePulseObjects = [];
+      while (routeVisualGroup.children.length > 0) {
+        routeVisualGroup.remove(routeVisualGroup.children[0]);
+      }
+      if (resetSelects) {
+        document.getElementById('select-start').value = '';
+        document.getElementById('select-end').value = '';
+      }
+      interactiveMeshes.forEach(m => {
+        m.material.opacity = 0.94;
+        if (m.children[0] && m.children[0].material) {
+          m.children[0].material.opacity = 0.7;
+        }
+      });
+      rebuildVerticalShafts();
+      document.getElementById('route-summary').classList.add('hidden');
+      document.getElementById('route-status-pill').classList.add('hidden');
+    }
+
+    // Raycasting & Selection
+    const raycaster = new THREE.Raycaster();
+    const pointer = new THREE.Vector2();
+    let pointerDownPos = { x: 0, y: 0 };
+    let hoveredMesh = null;
+
+    function updatePointerCoords(clientX, clientY) {
+      pointer.x = (clientX / window.innerWidth) * 2 - 1;
+      pointer.y = -(clientY / window.innerHeight) * 2 + 1;
+    }
+
+    renderer.domElement.addEventListener('pointerdown', (e) => {
+      pointerDownPos = { x: e.clientX, y: e.clientY };
+    });
+
+    renderer.domElement.addEventListener('pointermove', (e) => {
+      updatePointerCoords(e.clientX, e.clientY);
+      raycaster.setFromCamera(pointer, camera);
+
+      const visibleMeshes = interactiveMeshes.filter(m => m.parent && m.parent.parent && m.parent.parent.visible);
+      const intersects = raycaster.intersectObjects(visibleMeshes, false);
+
+      if (intersects.length > 0) {
+        const hit = intersects[0].object;
+        if (hoveredMesh !== hit) {
+          if (hoveredMesh && hoveredMesh !== selectedMesh && (!activeRoutePlan || hoveredMesh !== activeRoutePlan.startMesh)) {
+            hoveredMesh.material.emissive.setHex(0x000000);
+          }
+          hoveredMesh = hit;
+          if (hoveredMesh !== selectedMesh) {
+            hoveredMesh.material.emissive.setHex(0x3b82f6);
+            hoveredMesh.material.emissiveIntensity = 0.25;
+          }
+          renderer.domElement.style.cursor = 'pointer';
+        }
+      } else {
+        if (hoveredMesh) {
+          if (hoveredMesh !== selectedMesh && (!activeRoutePlan || hoveredMesh !== activeRoutePlan.startMesh)) {
+            hoveredMesh.material.emissive.setHex(0x000000);
+          }
+          hoveredMesh = null;
+          renderer.domElement.style.cursor = 'grab';
+        }
+      }
+    });
+
+    renderer.domElement.addEventListener('pointerup', (e) => {
+      const dist = Math.hypot(e.clientX - pointerDownPos.x, e.clientY - pointerDownPos.y);
+      if (dist > 6) return;
+
+      updatePointerCoords(e.clientX, e.clientY);
+      raycaster.setFromCamera(pointer, camera);
+
+      const visibleMeshes = interactiveMeshes.filter(m => m.parent && m.parent.parent && m.parent.parent.visible);
+      const intersects = raycaster.intersectObjects(visibleMeshes, false);
+
+      if (intersects.length > 0) {
+        selectRoom(intersects[0].object, false);
+      }
+    });
+
+    function selectRoom(mesh, autoZoom = false) {
+      if (selectedMesh && selectedMesh !== mesh) {
+        if (!activeRoutePlan || selectedMesh !== activeRoutePlan.startMesh) {
+          selectedMesh.material.color.setHex(selectedMesh.userData.originalColor);
+          selectedMesh.material.emissive.setHex(0x000000);
+        }
+      }
+
+      selectedMesh = mesh;
+      mesh.material.color.setHex(0xffe4e6);
+      mesh.material.emissive.setHex(0xe11d48);
+      mesh.material.emissiveIntensity = 0.25;
+
+      const info = mesh.userData;
+      document.getElementById('info-floor').textContent = `${info.floor}F`;
+      document.getElementById('info-wing').textContent = info.wing;
+      document.getElementById('info-type').textContent = `· ${info.typeName}`;
+      document.getElementById('info-title').textContent = info.displayTitle;
+      document.getElementById('info-desc').textContent = info.desc || `청송관 ${info.floor}층 ${info.wing}에 위치한 공간입니다.`;
+
+      document.getElementById('info-card').classList.remove('hidden');
+      expandBottomSheet();
+
+      document.getElementById('set-start-btn').onclick = () => {
+        document.getElementById('select-start').value = info.id;
+        showToast(`출발지로 설정되었습니다: ${info.floor}F ${info.displayTitle}`);
+        if (document.getElementById('select-end').value) computeAndRenderRoute();
+      };
+
+      document.getElementById('set-end-btn').onclick = () => {
+        document.getElementById('select-end').value = info.id;
+        showToast(`도착지로 설정되었습니다: ${info.floor}F ${info.displayTitle}`);
+        if (document.getElementById('select-start').value) computeAndRenderRoute();
+      };
+
+      document.getElementById('focus-room-btn').onclick = () => {
+        setFloorFilter(String(info.floor));
+        const worldPos = new THREE.Vector3();
+        mesh.getWorldPosition(worldPos);
+        smoothFocusCamera(worldPos, new THREE.Vector3(0, 26, 26));
+      };
+
+      if (autoZoom) {
+        if (currentFloorFilter !== "ALL" && currentFloorFilter !== String(info.floor)) {
+          setFloorFilter(String(info.floor));
+        }
+        setTimeout(() => {
+          const worldPos = new THREE.Vector3();
+          mesh.getWorldPosition(worldPos);
+          smoothFocusCamera(worldPos, new THREE.Vector3(0, 26, 28));
+        }, 60);
+      }
+    }
+
+    function setFloorFilter(floorVal) {
+      currentFloorFilter = floorVal;
+      const badge = document.getElementById('current-floor-badge');
+      const explodeCtrl = document.getElementById('explode-control');
+
+      document.querySelectorAll('.floor-btn').forEach(btn => {
+        const active = btn.dataset.floor === floorVal;
+        btn.className = active
+          ? 'floor-btn w-10 h-10 rounded-full text-xs font-bold transition flex items-center justify-center bg-slate-900 text-white shadow-sm'
+          : 'floor-btn w-10 h-10 rounded-full text-xs font-bold transition flex items-center justify-center text-slate-600 hover:bg-slate-100';
+      });
+
+      if (floorVal === "ALL") {
+        badge.textContent = "전체 층";
+        explodeCtrl.classList.remove('opacity-40', 'pointer-events-none');
+        verticalShaftGroup.visible = true;
+        for (let f = 1; f <= 5; f++) {
+          floorGroups[f].visible = true;
+        }
+        rebuildVerticalShafts();
+        if (activeRoutePlan) {
+          routeVisualGroup.visible = true;
+          rebuildRoute3DGeometry();
+        }
+        smoothFocusCamera(new THREE.Vector3(2, targetSpacing * 2, 0), new THREE.Vector3(2, 48, 58));
+      } else {
+        const targetF = parseInt(floorVal, 10);
+        badge.textContent = `${targetF}F`;
+        explodeCtrl.classList.add('opacity-40', 'pointer-events-none');
+        verticalShaftGroup.visible = false;
+        for (let f = 1; f <= 5; f++) {
+          floorGroups[f].visible = (f === targetF);
+          if (f === targetF) {
+            floorGroups[f].position.y = 0;
+          }
+        }
+        if (activeRoutePlan && activeRoutePlan.verticalSegments.length === 0 && activeRoutePlan.startMesh.userData.floor === targetF) {
+          routeVisualGroup.visible = true;
+          rebuildRoute3DGeometry();
+        } else {
+          routeVisualGroup.visible = false;
+        }
+        const focusX = targetF === 5 ? 14 : 2;
+        smoothFocusCamera(new THREE.Vector3(focusX, 1, 0), new THREE.Vector3(0, 36, 38));
+      }
+    }
+
+    let camAnim = null;
+    function smoothFocusCamera(targetPoint, camOffset) {
+      camAnim = {
+        startTarget: controls.target.clone(),
+        endTarget: targetPoint.clone(),
+        startPos: camera.position.clone(),
+        endPos: targetPoint.clone().add(camOffset),
+        progress: 0
+      };
+    }
+
+    controls.addEventListener('start', () => {
+      camAnim = null;
+    });
+
+    let toastTimer = null;
+    function showToast(msg) {
+      const toast = document.getElementById('toast-msg');
+      toast.textContent = msg;
+      toast.style.opacity = '1';
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => {
+        toast.style.opacity = '0';
+      }, 2400);
+    }
+
+    const btnShortest = document.getElementById('mode-shortest');
+    const btnBarrierFree = document.getElementById('mode-barrierfree');
+
+    function setRoutingMode(mode) {
+      routingMode = mode;
+      if (mode === 'shortest') {
+        btnShortest.className = 'px-2.5 py-1 text-xs font-bold rounded-lg bg-white text-slate-900 shadow-sm transition';
+        btnBarrierFree.className = 'px-2.5 py-1 text-xs font-semibold rounded-lg text-slate-600 hover:text-slate-900 transition';
+      } else {
+        btnBarrierFree.className = 'px-2.5 py-1 text-xs font-bold rounded-lg bg-white text-blue-700 shadow-sm transition';
+        btnShortest.className = 'px-2.5 py-1 text-xs font-semibold rounded-lg text-slate-600 hover:text-slate-900 transition';
+      }
+      if (document.getElementById('select-start').value && document.getElementById('select-end').value) {
+        computeAndRenderRoute();
+      }
+    }
+
+    btnShortest.addEventListener('click', () => setRoutingMode('shortest'));
+    btnBarrierFree.addEventListener('click', () => setRoutingMode('barrierfree'));
+
+    document.getElementById('select-start').addEventListener('change', computeAndRenderRoute);
+    document.getElementById('select-end').addEventListener('change', computeAndRenderRoute);
+
+    document.getElementById('btn-swap').addEventListener('click', () => {
+      const s = document.getElementById('select-start');
+      const e = document.getElementById('select-end');
+      const tmp = s.value;
+      s.value = e.value;
+      e.value = tmp;
+      computeAndRenderRoute();
+    });
+
+    document.getElementById('clear-route-btn').addEventListener('click', () => {
+      clearActiveRoute(true);
+      showToast("경로가 초기화되었습니다.");
+    });
+
+    document.getElementById('preset-route').addEventListener('click', () => {
+      document.getElementById('select-start').value = "1F-MAIN-ENT";
+      document.getElementById('select-end').value = "574";
+      computeAndRenderRoute();
+      showToast("1F 주출입구(로비) → 5F 574호(우측동·EV) 예시 경로를 표시합니다.");
+    });
+
+    document.querySelectorAll('.floor-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        setFloorFilter(btn.dataset.floor);
+      });
+    });
+
+    const explodeSlider = document.getElementById('explode-slider');
+    const explodeVal = document.getElementById('explode-val');
+    explodeSlider.addEventListener('input', (e) => {
+      targetSpacing = parseFloat(e.target.value);
+      if (targetSpacing <= 6.5) explodeVal.textContent = "밀착";
+      else if (targetSpacing <= 11.5) explodeVal.textContent = "보통";
+      else explodeVal.textContent = "넓게 펼침";
+    });
+
+    document.getElementById('btn-reset-cam').addEventListener('click', () => {
+      const centerY = currentFloorFilter === "ALL" ? targetSpacing * 2 : 1;
+      const offset = currentFloorFilter === "ALL" ? new THREE.Vector3(2, 48, 58) : new THREE.Vector3(0, 36, 38);
+      smoothFocusCamera(new THREE.Vector3(2, centerY, 0), offset);
+      showToast("시점이 초기화되었습니다.");
+    });
+
+    document.getElementById('view-top').addEventListener('click', () => {
+      const centerY = currentFloorFilter === "ALL" ? targetSpacing * 2 : 1;
+      smoothFocusCamera(new THREE.Vector3(2, centerY, -1), new THREE.Vector3(0, 74, 4));
+    });
+
+    document.getElementById('close-info').addEventListener('click', () => {
+      document.getElementById('info-card').classList.add('hidden');
+      if (selectedMesh) {
+        if (!activeRoutePlan || selectedMesh !== activeRoutePlan.startMesh) {
+          selectedMesh.material.color.setHex(selectedMesh.userData.originalColor);
+          selectedMesh.material.emissive.setHex(0x000000);
+        }
+        selectedMesh = null;
+      }
+    });
+
+    const bottomSheet = document.getElementById('bottom-sheet');
+    const btnToggleSheet = document.getElementById('btn-toggle-sheet');
+    let isSheetCollapsed = false;
+
+    function expandBottomSheet() {
+      isSheetCollapsed = false;
+      bottomSheet.style.transform = 'translateY(0)';
+      btnToggleSheet.textContent = '접기';
+    }
+
+    function toggleBottomSheet() {
+      isSheetCollapsed = !isSheetCollapsed;
+      if (isSheetCollapsed) {
+        const bodyHeight = document.getElementById('sheet-body').offsetHeight;
+        bottomSheet.style.transform = `translateY(${bodyHeight}px)`;
+        btnToggleSheet.textContent = '펼치기';
+      } else {
+        expandBottomSheet();
+      }
+    }
+
+    document.getElementById('sheet-handle').addEventListener('click', toggleBottomSheet);
+
+    const searchInput = document.getElementById('search-input');
+    const searchResults = document.getElementById('search-results');
+    const clearSearchBtn = document.getElementById('clear-search');
+
+    searchInput.addEventListener('input', (e) => {
+      const q = e.target.value.trim().toLowerCase().replace(/호$/, "");
+      if (!q) {
+        searchResults.classList.add('hidden');
+        clearSearchBtn.classList.add('hidden');
+        return;
+      }
+      clearSearchBtn.classList.remove('hidden');
+
+      const matches = interactiveMeshes.filter(m => {
+        const u = m.userData;
+        return (
+          u.displayTitle.toLowerCase().includes(q) ||
+          u.typeName.toLowerCase().includes(q) ||
+          `${u.floor}f`.includes(q)
+        );
+      }).slice(0, 12);
+
+      if (matches.length === 0) {
+        searchResults.innerHTML = `<div class="p-3 text-xs text-slate-400 text-center">일치하는 호실 또는 시설이 없습니다.</div>`;
+      } else {
+        searchResults.innerHTML = matches.map((m, idx) => {
+          const u = m.userData;
+          return `
+            <button data-idx="${idx}" class="search-item w-full text-left px-3 py-2 rounded-xl hover:bg-slate-50 flex items-center justify-between transition">
+              <div class="truncate pr-2">
+                <span class="text-xs font-bold text-blue-600 mr-1.5">${u.floor}F</span>
+                <span class="text-xs font-bold text-slate-800">${u.displayTitle}</span>
+                <span class="text-[11px] text-slate-400 ml-1">(${u.wing})</span>
+              </div>
+              <span class="text-[11px] font-medium text-slate-500 shrink-0">${u.typeName}</span>
+            </button>
+          `;
+        }).join('');
+
+        searchResults.querySelectorAll('.search-item').forEach(btn => {
+          btn.addEventListener('click', () => {
+            const chosen = matches[parseInt(btn.dataset.idx, 10)];
+            selectRoom(chosen, true);
+            searchResults.classList.add('hidden');
+            showToast(`${chosen.userData.floor}층 ${chosen.userData.displayTitle} 위치로 이동했습니다.`);
+          });
+        });
+      }
+      searchResults.classList.remove('hidden');
+    });
+
+    clearSearchBtn.addEventListener('click', () => {
+      searchInput.value = "";
+      searchResults.classList.add('hidden');
+      clearSearchBtn.classList.add('hidden');
+    });
+
+    window.addEventListener('resize', () => {
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+    });
+
+    const clock = new THREE.Clock();
+
+    function animate() {
+      requestAnimationFrame(animate);
+      const elapsed = clock.getElapsedTime();
+
+      if (currentFloorFilter === "ALL") {
+        const prevSpacing = currentSpacing;
+        currentSpacing += (targetSpacing - currentSpacing) * 0.12;
+        for (let f = 1; f <= 5; f++) {
+          if (floorGroups[f]) {
+            floorGroups[f].position.y = (f - 1) * currentSpacing;
+          }
+        }
+        if (Math.abs(currentSpacing - prevSpacing) > 0.005) {
+          rebuildVerticalShafts();
+          if (activeRoutePlan) {
+            rebuildRoute3DGeometry();
+          }
+        }
+      }
+
+      if (routePulseObjects.length > 0) {
+        const s = 1 + ((elapsed * 1.4) % 1) * 0.9;
+        routePulseObjects.forEach(item => {
+          if (item.ring) {
+            item.ring.scale.set(s, s, 1);
+            item.ring.material.opacity = Math.max(0, 0.85 * (1 - ((elapsed * 1.4) % 1)));
+          }
+        });
+      }
+
+      if (camAnim) {
+        camAnim.progress += 0.065;
+        const t = Math.min(1, camAnim.progress);
+        const ease = 1 - Math.pow(1 - t, 3);
+        controls.target.lerpVectors(camAnim.startTarget, camAnim.endTarget, ease);
+        camera.position.lerpVectors(camAnim.startPos, camAnim.endPos, ease);
+        if (t >= 1) camAnim = null;
+      }
+
+      controls.update();
+      renderer.render(scene, camera);
+    }
+
+    window.onload = function () {
+      buildCheongsongBuilding();
+      animate();
+    };
+  </script>
+</body>
+</html>
